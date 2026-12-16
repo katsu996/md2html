@@ -133,6 +133,16 @@ describe("CLI configuration", () => {
     expect(missing.stderr()).toContain("Cannot read configuration file");
   });
 
+  it("rejects an explicit package.json without an md2html property", async () => {
+    const directory = await temporaryDirectory();
+    await writeFile(join(directory, "package.json"), "{}", "utf8");
+
+    const result = memoryIo();
+    expect(await runCli(["-", "--stdout", "--config", "package.json"], result.io, directory)).toBe(2);
+    expect(result.stdout()).toBe("");
+    expect(result.stderr()).toContain('No "md2html" configuration was found');
+  });
+
   it("never overwrites the active configuration file", async () => {
     const directory = await temporaryDirectory();
     const config = join(directory, "md2html.config.json");
