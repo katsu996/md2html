@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        node: ["22.24.0", "24.24.0"]
 
     steps:
       - name: Checkout
@@ -28,9 +28,16 @@ jobs:
         with:
           runtime: node@${{ matrix.node }}
           cache: true
+          install: false
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies without overriding the matrix runtime
+        run: pnpm install --frozen-lockfile --no-runtime
+
+      - name: Verify toolchain
+        run: |
+          test "$(node -v)" = "v${{ matrix.node }}"
+          test "$(pnpm exec node -v)" = "v${{ matrix.node }}"
+          test "pnpm@$(pnpm -v)" = "$(node -p 'require("./package.json").packageManager')"
 
       - name: Typecheck
         run: pnpm run typecheck
@@ -58,7 +65,9 @@ jobs:
 
       - uses: pnpm/setup@v2
         with:
+          runtime: node@24.24.0
           cache: true
+          install: false
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

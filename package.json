@@ -58,14 +58,15 @@
     "typescript-eslint": "^8.65.0",
     "vitest": "^4.1.10"
   },
-  "packageManager": "pnpm@12.15.0",
+  "packageManager": "pnpm@12.30.0",
   "engines": {
-    "node": ">=22"
+    "node": "24.24.0",
+    "pnpm": "12.30.0"
   },
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "24.22.1",
+      "version": "24",
       "onFail": "download"
     }
   },

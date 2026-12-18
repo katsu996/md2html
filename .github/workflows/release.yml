@@ -48,8 +48,9 @@ jobs:
 
       - uses: pnpm/setup@v2
         with:
-          runtime: node@${{ matrix.node }}
+          runtime: node@24.24.0
           cache: true
+          install: false
 
       - name: Read npm CLI version
         id: npm-version

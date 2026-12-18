@@ -1,0 +1,2 @@
+# Check engines against the pinned patch, not the minimum of devEngines.runtime (24.0.0).
+nodeVersion: 24.24.0
