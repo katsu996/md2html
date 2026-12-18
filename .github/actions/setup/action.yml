@@ -1,0 +1,46 @@
+name: Set up CI toolchain
+description: Install dependencies with the selected Node.js and pnpm majors
+inputs:
+  node:
+    description: Node.js major
+    default: "24"
+runs:
+  using: composite
+  steps:
+    - name: Keep pnpm from switching to the local packageManager pin
+      shell: bash
+      run: echo 'PNPM_CONFIG_PM_ON_FAIL=ignore' >> "$GITHUB_ENV"
+
+    - uses: pnpm/setup@v2
+      with:
+        # Resolve the CI selector without reading the root packageManager.
+        working-directory: .github
+        version: "12"
+        runtime: node@${{ inputs.node }}
+        cache: true
+        cache-dependency-path: pnpm-lock.yaml
+        install: false
+
+    - name: Install dependencies using the CI engines
+      shell: bash
+      env:
+        NODE_MAJOR: ${{ inputs.node }}
+      run: |
+        # pnpm rejects a different patch of engines.pnpm even without engine-strict.
+        cp package.json "$RUNNER_TEMP/md2html-package.json"
+        trap 'mv "$RUNNER_TEMP/md2html-package.json" package.json' EXIT
+        jq --arg node "$NODE_MAJOR" '.engines.node = $node | .engines.pnpm = "12"' \
+          "$RUNNER_TEMP/md2html-package.json" > package.json
+        PNPM_CONFIG_NODE_VERSION="$(node -p process.versions.node)" pnpm install --frozen-lockfile --no-runtime
+
+    - name: Verify effective toolchain and original manifest
+      shell: bash
+      env:
+        NODE_MAJOR: ${{ inputs.node }}
+      run: |
+        git diff --exit-code -- package.json pnpm-lock.yaml
+        node -v
+        pnpm -v
+        test "$(node -p 'process.versions.node.split(".")[0]')" = "$NODE_MAJOR"
+        test "$(pnpm exec node -v)" = "$(node -v)"
+        test "$(pnpm -v | cut -d. -f1)" = 12

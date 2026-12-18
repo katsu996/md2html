@@ -229,7 +229,7 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 
 `mise.toml`でNode.js `24.24.0`とpnpm `12.30.0`を固定しています。miseを使わない場合は`.node-version`と`package.json`の`packageManager`に合わせてください。`devEngines.runtime`は`24`を指定し、pnpmが使う実際のバージョンは`pnpm-lock.yaml`に固定しています。
 
-CIでは互換性確認のためNode.js `22.24.0`でも同じ品質チェックを実行します。これは公開パッケージの対応環境には含みません。
+CIではNode.js `22`（互換性確認）と`24`、pnpm `12`をメジャー指定し、カバレッジ計測とリリース検証にはNode.js `24`を使います。依存の導入時だけ`engines`をCI用に切り替え、テストと配布の前に`package.json`の完全固定を復元します。
 
 ```bash
 pnpm install --frozen-lockfile

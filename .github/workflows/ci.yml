@@ -18,26 +18,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ["22.24.0", "24.24.0"]
+        node: [22, 24]
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - uses: pnpm/setup@v2
+      - uses: ./.github/actions/setup
         with:
-          runtime: node@${{ matrix.node }}
-          cache: true
-          install: false
-
-      - name: Install dependencies without overriding the matrix runtime
-        run: pnpm install --frozen-lockfile --no-runtime
-
-      - name: Verify toolchain
-        run: |
-          test "$(node -v)" = "v${{ matrix.node }}"
-          test "$(pnpm exec node -v)" = "v${{ matrix.node }}"
-          test "pnpm@$(pnpm -v)" = "$(node -p 'require("./package.json").packageManager')"
+          node: ${{ matrix.node }}
 
       - name: Typecheck
         run: pnpm run typecheck
@@ -63,14 +52,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: pnpm/setup@v2
-        with:
-          runtime: node@24.24.0
-          cache: true
-          install: false
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       - name: Test with coverage
         run: pnpm run test:coverage
