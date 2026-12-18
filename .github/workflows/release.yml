@@ -46,10 +46,7 @@ jobs:
             exit 1
           fi
 
-      - uses: pnpm/setup@v2
-        with:
-          runtime: node@${{ matrix.node }}
-          cache: true
+      - uses: ./.github/actions/setup
 
       - name: Read npm CLI version
         id: npm-version
@@ -69,9 +66,6 @@ jobs:
               process.exit(1);
             }
           '
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
 
       - name: Bump package version without committing
         run: npm version "${{ inputs.bump }}" --no-git-tag-version

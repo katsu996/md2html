@@ -24,13 +24,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - uses: pnpm/setup@v2
+      - uses: ./.github/actions/setup
         with:
-          runtime: node@${{ matrix.node }}
-          cache: true
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+          node: ${{ matrix.node }}
 
       - name: Typecheck
         run: pnpm run typecheck
@@ -56,12 +52,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: pnpm/setup@v2
-        with:
-          cache: true
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
 
       - name: Test with coverage
         run: pnpm run test:coverage

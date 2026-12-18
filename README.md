@@ -6,7 +6,7 @@ Markdown文字列または1つのMarkdownファイルを、既定スタイル込
 
 ## 対応環境
 
-- Node.js `>=22`
+- Node.js `24.24.0`（pnpmを使う場合は `12.30.0`）。公開パッケージの`engines`も完全一致を要求するため、別のパッチ版でも警告が出たり、厳格な環境ではインストールに失敗したりする場合があります。
 - ESM、CJS、およびES2022対応ブラウザバンドラー向けのライブラリ出力
 
 公開パッケージ名は`@katsu996/md2html`です。公開後は次の形式で導入できます。
@@ -221,16 +221,18 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 
 - `dependencies`: `marked` のみ。ランタイム依存を1本に抑えることで、browser bundleへのNode.js builtin混入を防ぎます（[レビューガイド R-06](docs/REVIEW_GUIDE.md) と整合）。
 - `devDependencies`: ビルド・検証用（`typescript`、`vitest`、`eslint`、`tsdown`、`publint`、`@arethetypeswrong/core` 等）。公開成果物には含まれません。
-- `repository`、`engines`（`node >=22`）、`devEngines`、`publishConfig`（`access: public`）、`packageManager`（pnpm固定）
+- `repository`、`engines`（Node.js・pnpm固定）、`devEngines`、`publishConfig`（`access: public`）、`packageManager`（pnpm固定）
 
 `devDependencies` → `package` → `dependencies` という参照の橋は設定上不可避であり、コード分割の対象外です。ランタイム依存を追加する場合は Group C の方針（browser bundleへの混入有無、R-06の確認項目）に照らして検討してください。
 
 ## 開発
 
-このリポジトリのパッケージマネージャーはpnpmです。バージョンは`mise.toml`で固定されています。mise未使用の環境ではcorepackを利用できます。
+`mise.toml`でNode.js `24.24.0`とpnpm `12.30.0`を固定しています。miseを使わない場合は`.node-version`と`package.json`の`packageManager`に合わせてください。`devEngines.runtime`は`24`を指定し、pnpmが使う実際のバージョンは`pnpm-lock.yaml`に固定しています。
+
+CIではNode.js `22`（互換性確認）と`24`、pnpm `12`をメジャー指定し、カバレッジ計測とリリース検証にはNode.js `24`を使います。依存の導入時だけ`engines`をCI用に切り替え、テストと配布の前に`package.json`の完全固定を復元します。
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pnpm run typecheck
 pnpm run lint
 pnpm test
