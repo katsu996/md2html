@@ -1,9 +1,15 @@
-import { access, mkdir, mkdtemp, open, readFile, readdir, rm, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, open, readFile, readdir, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { runCli as runCliWithConfig, writeFileAtomically } from "../../src/cli/run.js";
+import manifest from "../../package.json" with { type: "json" };
+import { runCli as runCliWithConfig } from "../../src/cli/run.js";
+import { writeFileAtomically, type AtomicWriteOperations } from "../../src/utils/atomic-write.js";
+
+function writeWith(outputPath: string, force: boolean, operations: AtomicWriteOperations) {
+  return writeFileAtomically({ outputPath, force, operations, content: "NEW OUTPUT", createError: (message) => new Error(message) });
+}
 
 const tempDirectories: string[] = [];
 
@@ -62,7 +68,7 @@ describe("CLI execution", () => {
 
     const second = memoryIo();
     expect(await runCli([input], second.io)).toBe(0);
-    expect(await readFile(join(directory, "日本語 input.html"), "utf8")).toContain("<h1>Hello</h1>");
+    expect(await readFile(join(directory, "日本語 input.html"), "utf8")).toContain('<h1 id="Hello">Hello</h1>');
     expect(second.stdout()).toBe("");
     expect(second.stderr()).toBe("");
   });
@@ -110,7 +116,7 @@ describe("CLI execution", () => {
 
     const version = memoryIo();
     expect(await runCli(["--version"], version.io)).toBe(0);
-    expect(version.stdout()).toBe("1.0.0\n");
+    expect(version.stdout()).toBe(`${manifest.version}\n`);
 
     let html = "";
     let diagnostics = "";
@@ -160,7 +166,7 @@ describe("CLI execution", () => {
 
     const force = memoryIo();
     expect(await runCli([input, "--output", output, "--force"], force.io)).toBe(0);
-    expect(await readFile(output, "utf8")).toContain("<h1>Original</h1>");
+    expect(await readFile(output, "utf8")).toContain('<h1 id="Original">Original</h1>');
   });
 
   it("reports unavailable files, output parent failures, and invalid usage without mixing HTML into stdout", async () => {
@@ -192,7 +198,7 @@ describe("CLI execution", () => {
     const output = join(directory, "output.html");
     await writeFile(output, "OLD OUTPUT", "utf8");
 
-    await expect(writeFileAtomically(output, "NEW OUTPUT", true, output, {
+    await expect(writeWith(output, true, {
       access,
       open,
       link: async () => undefined,
@@ -207,7 +213,7 @@ describe("CLI execution", () => {
   it("cleans its temporary file after a non-force link failure and reports access failures", async () => {
     const directory = await temporaryDirectory();
     const output = join(directory, "output.html");
-    await expect(writeFileAtomically(output, "NEW OUTPUT", false, output, {
+    await expect(writeWith(output, false, {
       access,
       open,
       link: async () => { throw new Error("simulated link failure"); },
@@ -216,7 +222,7 @@ describe("CLI execution", () => {
     })).rejects.toThrow("Cannot write output file");
     expect((await readdir(directory)).filter((name) => name.includes("md2html-tmp"))).toEqual([]);
 
-    await expect(writeFileAtomically(output, "NEW OUTPUT", false, output, {
+    await expect(writeWith(output, false, {
       access: async () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); },
       open,
       link: async () => undefined,
@@ -246,6 +252,32 @@ describe("CLI execution", () => {
 });
 
 describe("CLI index generation", () => {
+  it.each(["input", "css", "config"])("protects the %s from index writes before creating the article", async (kind) => {
+    const directory = await temporaryDirectory();
+    const path = join(directory, "index.html");
+    const original = kind === "config" ? "{}" : "original";
+    await writeFile(path, original);
+    await writeFile(join(directory, "article.md"), "# Article");
+    const args = kind === "input" ? ["index.html"] : ["article.md", `--${kind}`, "index.html"];
+    const result = memoryIo();
+    expect(await runCliWithConfig([...args, "-o", "out.html", "--index", "--force"], result.io, directory)).toBe(2);
+    expect(await readFile(path, "utf8")).toBe(original);
+    await expect(access(join(directory, "out.html"))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("resolves relative symlink/.. output paths before writing stdin and its index", async () => {
+    const directory = await temporaryDirectory();
+    const real = join(directory, "real");
+    await mkdir(join(real, "child"), { recursive: true });
+    await symlink(join(real, "child"), join(directory, "link"), "dir");
+    await writeFile(join(directory, "index.html"), "protected");
+    const result = memoryIo("# Test");
+    expect(await runCliWithConfig(["-", "--no-config", "-o", "link/../out.html", "--index"], result.io, directory)).toBe(0);
+    expect(await readFile(join(directory, "index.html"), "utf8")).toBe("protected");
+    expect(await readFile(join(real, "index.html"), "utf8")).toContain('href="out.html"');
+    expect(await readFile(join(real, "out.html"), "utf8")).toContain("<title>Test</title>");
+  });
+
   it("creates the index beside the output and adds the back link to the converted HTML", async () => {
     const directory = await temporaryDirectory();
     const input = join(directory, "report.md");

@@ -28,6 +28,7 @@ describe("input normalization", () => {
     [{ lang: "<ja>" }, "lang option"],
     [{ defaultCss: "true" }, "defaultCss option must be a boolean"],
     [{ customCss: ["a", 1] }, "customCss option"],
+    [{ customCss: new Array(1) }, "customCss option"],
     [{ rawHtml: "sanitize" }, "rawHtml option"],
     [{ gfm: 1 }, "gfm option must be a boolean"],
     [{ breaks: null }, "breaks option must be a boolean"]

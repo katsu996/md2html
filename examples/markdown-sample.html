@@ -15,7 +15,7 @@
   --md2html-muted: #615d59;
   --md2html-border: #e6e6e6;
   --md2html-accent: #0075de;
-  --md2html-focus: #62aef0;
+  --md2html-focus: #0075de;
   --md2html-code-surface: #f6f5f4;
   --md2html-control-surface: #ffffff;
   --md2html-control-hover: #eeecea;
@@ -288,9 +288,13 @@ body {
 .md2html th,
 .md2html td {
   padding: 12px 16px;
-  text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--md2html-border);
+}
+
+.md2html th:not([align]),
+.md2html td:not([align]) {
+  text-align: left;
 }
 
 .md2html thead th,
@@ -401,6 +405,13 @@ body {
   }
 }
 
+/* Reserve the fixed control's column even after the article scrolls past it. */
+@media screen and (max-width: 960px) {
+  body {
+    padding-right: calc(68px + env(safe-area-inset-right, 0px));
+  }
+}
+
 .md2html-index-back {
   margin: 0 0 16px;
 }
@@ -430,7 +441,7 @@ body {
     --md2html-muted: #615d59;
     --md2html-border: #e6e6e6;
     --md2html-accent: #0075de;
-    --md2html-focus: #62aef0;
+    --md2html-focus: #0075de;
     --md2html-code-surface: #f6f5f4;
     --md2html-control-surface: #ffffff;
     --md2html-control-hover: #eeecea;
@@ -487,7 +498,7 @@ body {
     </svg>
   </button>
   <article class="md2html">
-<h1>Markdown記法サンプル</h1>
+<h1 id="Markdown記法サンプル">Markdown記法サンプル</h1>
 <p>このファイルは md2html の動作確認用サンプルです。
 <a href="https://qiita.com/oreo/items/82183bfbaac69971917f">Qiita: Markdown記法一覧</a>と
 <a href="https://help.docbase.io/posts/13697">DocBase: Markdown記法と書き方</a>を参考に、
@@ -498,20 +509,20 @@ md2html（marked + GFM）が正しくHTMLへ変換できる記法を網羅して
 # → examples/markdown-sample.allow-html.html（--allow-html: 生HTMLを許可）
 # ブラウザで開いて表示を確認してください。
 </code></pre>
-<h2>見出し</h2>
-<h1>これはH1です（このファイルのH1はHTMLのtitleにも使われます）</h1>
-<h2>これはH2です</h2>
-<h3>これはH3です</h3>
-<h4>これはH4です</h4>
-<h5>これはH5です</h5>
-<h6>これはH6です</h6>
-<h2>段落と改行</h2>
+<h2 id="見出し">見出し</h2>
+<h1 id="これはH1です（このファイルのH1はHTMLのtitleにも使われます）">これはH1です（このファイルのH1はHTMLのtitleにも使われます）</h1>
+<h2 id="これはH2です">これはH2です</h2>
+<h3 id="これはH3です">これはH3です</h3>
+<h4 id="これはH4です">これはH4です</h4>
+<h5 id="これはH5です">これはH5です</h5>
+<h6 id="これはH6です">これはH6です</h6>
+<h2 id="段落と改行">段落と改行</h2>
 <p>これは1つ目の段落です。</p>
 <p>これは2つ目の段落です。段落の区切りには空行を使います。</p>
 <p>行末に2つの半角スペースを付けると、
 次の行で改行（<code>br</code>）になります。</p>
 <p>行末にバックスラッシュを付けると<br>次の行で改行（<code>br</code>）になります。</p>
-<h2>強調・斜体・太字</h2>
+<h2 id="強調・斜体・太字">強調・斜体・太字</h2>
 <p><em>斜体（アスタリスク1つ）</em></p>
 <p><em>斜体（アンダースコア1つ）</em></p>
 <p><strong>太字（アスタリスク2つ）</strong></p>
@@ -520,22 +531,22 @@ md2html（marked + GFM）が正しくHTMLへ変換できる記法を網羅して
 <p><em><strong>太字かつ斜体（アンダースコア3つ）</strong></em></p>
 <p>DocBaseの新エディター（CommonMark準拠）では、日本語をアンダースコアで囲むと
 装飾にならない場合があります。日本語の太字・斜体は <code>** **</code> と <code>* *</code> の使用が推奨されます。</p>
-<h2>打ち消し線（GFM）</h2>
+<h2 id="打ち消し線（GFM）">打ち消し線（GFM）</h2>
 <p><del>打ち消し線</del></p>
-<h2>インラインコード</h2>
+<h2 id="インラインコード">インラインコード</h2>
 <p><code>$hoge = 1</code> や <code>.md</code> のように、バッククォート1つで囲むとインラインコードになります。</p>
 <p>コード中のHTML特殊文字はエスケープされます: <code>&lt;div class=&quot;a&quot;&gt;</code> → そのまま表示されます。</p>
-<h2>リンク</h2>
+<h2 id="リンク">リンク</h2>
 <p><a href="https://qiita.com">Qiita</a></p>
 <p><a href="https://qiita.com" title="Qiita">タイトル付きリンク</a></p>
 <p><a href="https://qiita.com">https://qiita.com</a> のように <code>&lt; &gt;</code> で囲むと自動リンクになります。</p>
 <p><a href="https://qiita.com">https://qiita.com</a> のようにURLをそのまま書いても自動リンクになります（GFM）。</p>
 <p><a href="https://qiita.com" title="参照定義のタイトル">参照型リンク</a>も使えます。</p>
 <p><a href="#見出し">ページ内リンク</a>や<a href="./other.md">相対リンク</a>、<a href="mailto:example@example.com">メールリンク</a>も使えます。</p>
-<h2>画像</h2>
+<h2 id="画像">画像</h2>
 <p><img src="https://via.placeholder.com/150" alt="ダミー画像"></p>
 <p><img src="https://via.placeholder.com/150" alt="タイトル付き画像" title="ダミー画像"></p>
-<h2>引用</h2>
+<h2 id="引用">引用</h2>
 <blockquote>
 <p>引用引用引用引用
 引用引用</p>
@@ -556,8 +567,8 @@ md2html（marked + GFM）が正しくHTMLへ変換できる記法を網羅して
 <blockquote>
 <p><strong>太字</strong> や <code>コード</code>、<a href="https://qiita.com">リンク</a> を含む引用</p>
 </blockquote>
-<h2>リスト</h2>
-<h3>順序なしリスト</h3>
+<h2 id="リスト">リスト</h2>
+<h3 id="順序なしリスト">順序なしリスト</h3>
 <ul>
 <li>リスト1（ハイフン）<ul>
 <li>リスト1-1（入れ子）<ul>
@@ -578,7 +589,7 @@ md2html（marked + GFM）が正しくHTMLへ変換できる記法を網羅して
 <li>リスト</li>
 </ul>
 <p>通常のテキストとリストの間には空行を入れてください（DocBase旧エディター互換のため）。</p>
-<h3>順序付きリスト</h3>
+<h3 id="順序付きリスト">順序付きリスト</h3>
 <ol>
 <li>リスト1<ol>
 <li>リスト1-1</li>
@@ -593,7 +604,7 @@ md2html（marked + GFM）が正しくHTMLへ変換できる記法を網羅して
 <li>3番目から開始</li>
 <li>4番目</li>
 </ol>
-<h3>タスクリスト（GFM）</h3>
+<h3 id="タスクリスト（GFM）">タスクリスト（GFM）</h3>
 <ul>
 <li><input disabled type="checkbox">未完了のタスク</li>
 <li><input checked disabled type="checkbox">完了したタスク</li>
@@ -602,12 +613,12 @@ md2html（marked + GFM）が正しくHTMLへ変換できる記法を網羅して
 </ul>
 </li>
 </ul>
-<h2>水平線</h2>
+<h2 id="水平線">水平線</h2>
 <p>3つ以上のハイフン、アスタリスク、アンダースコアで水平線になります。</p>
 <hr>
 <hr>
 <hr>
-<h2>テーブル（GFM）</h2>
+<h2 id="テーブル（GFM）">テーブル（GFM）</h2>
 <div class="md2html-table-wrap"><table>
 <thead>
 <tr>
@@ -670,7 +681,7 @@ md2html（marked + GFM）が正しくHTMLへ変換できる記法を網羅して
 </tr>
 </tbody></table>
 </div><p>各行のパイプ記号の数は揃えてください（DocBase新エディターでは列数が合わないと正しく表示されません）。</p>
-<h2>コードブロック</h2>
+<h2 id="コードブロック">コードブロック</h2>
 <pre><code class="language-js">const answer = 42;
 console.log(`answer: ${answer}`);
 </code></pre>
@@ -689,10 +700,10 @@ console.log(`answer: ${answer}`);
 <pre><code>plain text code block
 second line
 </code></pre>
-<h2>バックスラッシュによるエスケープ</h2>
+<h2 id="バックスラッシュによるエスケープ">バックスラッシュによるエスケープ</h2>
 <p>*アスタリスク* のようにバックスラッシュを付けると、記法として解釈されずそのまま表示されます。</p>
 <p>`バッククォート` や #見出し、~チルダ~ も同様です。</p>
-<h2>生HTML（既定ではエスケープされます）</h2>
+<h2 id="生HTML（既定ではエスケープされます）">生HTML（既定ではエスケープされます）</h2>
 <p>md2htmlは既定でMarkdown中の生HTMLをエスケープします。
 次の定義リストは生HTMLで書かれているため、既定の出力ではタグがそのまま表示され、
 <code>--allow-html</code> 付きの出力でのみ定義リストとして描画されます。
@@ -702,13 +713,11 @@ Markdown記法の定義リスト（<code>用語</code>＋<code>: 説明</code>�
   &lt;dd&gt;クッキー&amp;amp;クリーム&lt;/dd&gt;
   &lt;dt&gt;リッツ&lt;/dt&gt;
   &lt;dd&gt;プレーンクラッカー&lt;/dd&gt;
-&lt;/dl&gt;<h2>注釈・脚注</h2>
+&lt;/dl&gt;<h2 id="注釈・脚注">注釈・脚注</h2>
 <p>本文本文本文<sup class="md2html-footnote-ref" id="fnref-1"><a href="#fn-1" aria-describedby="fn-1">[1]</a></sup>。同じ脚注への複数参照<sup class="md2html-footnote-ref" id="fnref-1-2"><a href="#fn-1" aria-describedby="fn-1">[1]</a></sup>もできます<sup class="md2html-footnote-ref" id="fnref-2"><a href="#fn-2" aria-describedby="fn-2">[2]</a></sup>。</p>
-<pre><code>続きの行（4スペースインデント）も脚注に含まれます。
-</code></pre>
 <p>脚注番号は最初の参照順に付与され、未参照の定義は出力されません。
 ラベル文字列はHTMLに出力されません（セキュリティ上の理由）。</p>
-<h2>定義リスト</h2>
+<h2 id="定義リスト">定義リスト</h2>
 <p>用語の次の行を <code>: </code> で始めると定義リスト（<code>&lt;dl&gt;</code>）として描画されます。
 用語と <code>: 説明</code> の間は空行を入れません。</p>
 <dl>
@@ -721,19 +730,19 @@ Markdown記法の定義リスト（<code>用語</code>＋<code>: 説明</code>�
 <dd><strong>太字</strong>や<code>コード</code>を含む説明も書けます</dd>
 </dl>
 <p>単独の行に <code>: </code> を含む文（例: 注意: この文は段落のままです）は定義リストになりません。</p>
-<h2>インライン装飾（ハイライト・挿入・上付き・下付き）</h2>
+<h2 id="インライン装飾（ハイライト・挿入・上付き・下付き）">インライン装飾（ハイライト・挿入・上付き・下付き）</h2>
 <p><code>==ハイライト==</code>、<code>++挿入++</code>、<code>^上付き^</code>、<code>~下付き~</code> は専用のタグに変換されます。
 GFMの打ち消し線（<code>~~打ち消し線~~</code>）や強調（<code>*斜体*</code>）と併用できます。</p>
 <p><mark>ハイライト</mark>、<ins>挿入</ins>、H<sub>2</sub>O、x<sup>2</sup>、<del>打ち消し線</del></p>
-<h2>md2htmlで対応していない記法（参考）</h2>
+<h2 id="md2htmlで対応していない記法（参考）">md2htmlで対応していない記法（参考）</h2>
 <p>以下はQiita・DocBase・GitHubで使われることがある記法ですが、
 md2htmlの現在のパーサー（marked）では専用のHTMLに変換されません。
 サンプルとして記載しますが、出力HTMLでの表示崩れを確認するためのものです。</p>
-<h3>下線・ハイライト（Markdown標準外）</h3>
+<h3 id="下線・ハイライト（Markdown標準外）">下線・ハイライト（Markdown標準外）</h3>
 <p><code>==ハイライト==</code>、<code>++挿入++</code>、<code>^上付き^</code>、<code>~下付き~</code> は「インライン装飾」の節のとおり
 Markdown記法で変換されます。一方 <code>&lt;u&gt;下線&lt;/u&gt;</code> や <code>&lt;mark&gt;ハイライト&lt;/mark&gt;</code> の生HTMLは
 Markdown標準の記法ではなく、<code>--allow-html</code> が必要です。</p>
-<h3>数式・図（未対応）</h3>
+<h3 id="数式・図（未対応）">数式・図（未対応）</h3>
 <p>LaTeX数式（<code>$x^2$</code>）、Mermaid、PlantUMLなどの埋め込みには対応していません。</p>
 <section class="md2html-footnotes" data-footnotes aria-label="脚注">
 <ol>
@@ -741,7 +750,8 @@ Markdown標準の記法ではなく、<code>--allow-html</code> が必要です�
 <p>注釈テキスト注釈テキスト注釈テキスト <a class="md2html-footnote-backref" href="#fnref-1" aria-label="脚注1の参照へ戻る">↩</a></p>
 </li>
 <li id="fn-2">
-<p><strong>太字</strong>や<code>コード</code>、<a href="https://qiita.com">リンク</a>を含む脚注です。 <a class="md2html-footnote-backref" href="#fnref-2" aria-label="脚注2の参照へ戻る">↩</a></p>
+<p><strong>太字</strong>や<code>コード</code>、<a href="https://qiita.com">リンク</a>を含む脚注です。</p>
+<p>続きの行（4スペースインデント）も脚注に含まれます。 <a class="md2html-footnote-backref" href="#fnref-2" aria-label="脚注2の参照へ戻る">↩</a></p>
 </li>
 </ol>
 </section>

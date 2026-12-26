@@ -139,7 +139,7 @@
 | `--md2html-muted` | `#615d59` | `#aaa6a1` | 補助文 |
 | `--md2html-border` | `#e6e6e6` | `#3b3a38` | 枠線・区切り |
 | `--md2html-accent` | `#0075de` | `#62aef0` | リンク・引用・チェック |
-| `--md2html-focus` | `#62aef0` | `#62aef0` | フォーカスリング |
+| `--md2html-focus` | `#0075de` | `#62aef0` | フォーカスリング（ライト背景上で4.19:1以上） |
 | `--md2html-code-surface` | `#f6f5f4` | `#292827` | code・pre・table見出し |
 | `--md2html-control-surface` | `#ffffff` | `#292827` | 切替ボタン |
 | `--md2html-control-hover` | `#eeecea` | `#343331` | 切替ボタンhover |

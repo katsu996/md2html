@@ -17,7 +17,7 @@ export const DEFAULT_CSS = `
   --md2html-muted: #615d59;
   --md2html-border: #e6e6e6;
   --md2html-accent: #0075de;
-  --md2html-focus: #62aef0;
+  --md2html-focus: #0075de;
   --md2html-code-surface: #f6f5f4;
   --md2html-control-surface: #ffffff;
   --md2html-control-hover: #eeecea;
@@ -290,9 +290,13 @@ body {
 .md2html th,
 .md2html td {
   padding: 12px 16px;
-  text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--md2html-border);
+}
+
+.md2html th:not([align]),
+.md2html td:not([align]) {
+  text-align: left;
 }
 
 .md2html thead th,
@@ -403,6 +407,13 @@ body {
   }
 }
 
+/* Reserve the fixed control's column even after the article scrolls past it. */
+@media screen and (max-width: 960px) {
+  body {
+    padding-right: calc(68px + env(safe-area-inset-right, 0px));
+  }
+}
+
 .md2html-index-back {
   margin: 0 0 16px;
 }
@@ -432,7 +443,7 @@ body {
     --md2html-muted: #615d59;
     --md2html-border: #e6e6e6;
     --md2html-accent: #0075de;
-    --md2html-focus: #62aef0;
+    --md2html-focus: #0075de;
     --md2html-code-surface: #f6f5f4;
     --md2html-control-surface: #ffffff;
     --md2html-control-hover: #eeecea;

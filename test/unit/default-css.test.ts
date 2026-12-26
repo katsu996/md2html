@@ -124,7 +124,31 @@ describe("DEFAULT_CSS", () => {
     expect(DEFAULT_CSS).toContain("display: none");
   });
 
-  it("reserves top padding so the fixed button never covers the article", () => {
+  it("keeps table alignment attributes and only defaults unaligned cells to left", () => {
+    expect(declarationBlock(".md2html td")).not.toContain("text-align");
+    expect(declarationBlock(".md2html td:not([align])")).toContain("text-align: left");
+  });
+
+  it("keeps focus contrast at least 3:1 on the canvas and article in both themes", () => {
+    function luminance(block: string, name: string): number {
+      const color = new RegExp(`--md2html-${name}: #([a-f0-9]{6})`).exec(block)![1]!;
+      return [0.2126, 0.7152, 0.0722].reduce((total, weight, i) => {
+        const value = parseInt(color.slice(2 * i, 2 * i + 2), 16) / 255;
+        return total + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      }, 0);
+    }
+    for (const selector of [":root", 'html[data-md2html-theme="dark"]']) {
+      const block = declarationBlock(selector);
+      const focus = luminance(block, "focus");
+      for (const name of ["canvas", "surface"]) {
+        const background = luminance(block, name);
+        expect((Math.max(focus, background) + 0.05) / (Math.min(focus, background) + 0.05)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("reserves room for the fixed button during scrolling", () => {
+    expect(DEFAULT_CSS).toContain("padding-right: calc(68px + env(safe-area-inset-right, 0px))");
     expect(DEFAULT_CSS).toContain("padding: calc(80px + env(safe-area-inset-top, 0px)) 24px 32px");
   });
 

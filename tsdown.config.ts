@@ -4,17 +4,28 @@ export default defineConfig([
   {
     entry: { index: "src/index.ts" },
     outDir: "dist/lib",
-    platform: "neutral",
+    platform: "node",
     format: ["esm", "cjs"],
     target: "es2022",
     fixedExtension: true,
-    dts: { cjsReexport: true },
+    dts: true,
     deps: { neverBundle: ["marked"] },
     sourcemap: true,
     clean: true,
     minify: false,
     publint: { level: "error" },
     attw: { profile: "node16", level: "error" }
+  },
+  {
+    entry: { index: "src/browser.ts" },
+    outDir: "dist/browser",
+    platform: "browser",
+    format: ["esm"],
+    target: "es2022",
+    fixedExtension: true,
+    dts: true,
+    deps: { neverBundle: ["marked"] },
+    sourcemap: true
   },
   {
     entry: { md2html: "src/cli.ts" },

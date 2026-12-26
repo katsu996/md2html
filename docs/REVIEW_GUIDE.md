@@ -150,7 +150,8 @@ pnpm run lint
 pnpm test
 pnpm run test:coverage
 pnpm run build
-pnpm pack --dry-run
+pnpm run check:package
+pnpm exec vitest bench --run
 git diff --check
 git status --short
 ```

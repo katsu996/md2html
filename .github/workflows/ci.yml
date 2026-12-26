@@ -40,8 +40,8 @@ jobs:
       - name: Build and validate package
         run: pnpm run build
 
-      - name: Check package contents
-        run: pnpm pack --dry-run
+      - name: Test packed CLI, ESM, CJS, types and browser bundle
+        run: pnpm run check:package
 
   coverage:
     name: Coverage

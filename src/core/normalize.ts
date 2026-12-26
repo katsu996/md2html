@@ -139,13 +139,15 @@ function validateCustomCss(value: unknown): string[] {
   if (typeof value === "string") {
     return [value];
   }
-  if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string")) {
+  // Copy first: Array.prototype.every skips holes in sparse arrays.
+  const entries: unknown[] | undefined = Array.isArray(value) ? [...value] : undefined;
+  if (!entries || !entries.every((entry) => typeof entry === "string")) {
     throw new Md2HtmlError(
       "INVALID_OPTION",
       "customCss option must be a string or an array of strings."
     );
   }
-  return [...value];
+  return entries;
 }
 
 function validateRawHtml(value: unknown): RawHtmlMode {

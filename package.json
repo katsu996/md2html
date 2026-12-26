@@ -12,6 +12,10 @@
   "type": "module",
   "exports": {
     ".": {
+      "browser": {
+        "types": "./dist/browser/index.d.mts",
+        "default": "./dist/browser/index.mjs"
+      },
       "import": {
         "types": "./dist/lib/index.d.mts",
         "default": "./dist/lib/index.mjs"
@@ -32,6 +36,7 @@
   ],
   "scripts": {
     "build": "tsdown",
+    "check:package": "node scripts/check-package.mjs",
     "dev": "tsdown --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

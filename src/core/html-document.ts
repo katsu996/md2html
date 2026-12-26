@@ -1,5 +1,6 @@
 import { DEFAULT_CSS } from "../styles/default-css.js";
 import { buildHtmlDocument } from "./html-template.js";
+import { Md2HtmlError } from "./conversion/errors.js";
 import {
   validateDefaultCssEnabled,
   validateDocumentCss,
@@ -90,14 +91,19 @@ export class HtmlDocument {
   }
 
   toString(): string {
-    return buildHtmlDocument({
-      bodyHtml: this.#bodyHtml,
-      title: this.#title ?? (this.#titleCandidate || this.#fallbackTitle),
-      lang: this.#lang,
-      defaultCss: this.#defaultCss ? DEFAULT_CSS : undefined,
-      customCss: this.#customCss,
-      backLink: this.#backLink
-    });
+    try {
+      return buildHtmlDocument({
+        bodyHtml: this.#bodyHtml,
+        title: this.#title ?? (this.#titleCandidate || this.#fallbackTitle),
+        lang: this.#lang,
+        defaultCss: this.#defaultCss ? DEFAULT_CSS : undefined,
+        customCss: this.#customCss,
+        backLink: this.#backLink
+      });
+    } catch (error) {
+      if (error instanceof Md2HtmlError) throw error;
+      throw new Md2HtmlError("HTML_BUILD_FAILED", "HTML document could not be built.", error);
+    }
   }
 
   [Symbol.toPrimitive](hint: "string" | "number" | "default"): string {

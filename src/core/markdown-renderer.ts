@@ -1,8 +1,8 @@
-import { Marked, type Token, type Tokens } from "marked";
+import { Lexer, Marked, Tokenizer, type Token, type Tokens } from "marked";
 
 import { createFootnoteExtension } from "./footnote.js";
 import { definitionListExtension } from "./definition-list.js";
-import { inlineDecorationExtensions } from "./inline-decorations.js";
+import { inlineDecorationExtension } from "./inline-decorations.js";
 import { escapeHtmlAttribute, escapeHtmlText } from "../utils/escape.js";
 import { isAllowedImageUrl, isAllowedLinkUrl } from "../utils/url.js";
 import type { NormalizedConvertOptions } from "./types.js";
@@ -18,6 +18,23 @@ export interface MarkdownRenderResult {
   titleCandidate: string | undefined;
 }
 
+/** Marked normally enables soft breaks only with GFM. Keep the other GFM rules disabled. */
+class SoftBreakTokenizer extends Tokenizer {
+  override br(src: string): Tokens.Br | undefined {
+    const match = Lexer.rules.inline.breaks.br.exec(src);
+    return match ? { type: "br", raw: match[0] } : undefined;
+  }
+
+  override inlineText(src: string): Tokens.Text | undefined {
+    const token = super.inlineText(src);
+    if (token) {
+      const end = token.raw.indexOf("\n");
+      if (end > 0) token.raw = token.text = token.raw.slice(0, end).trimEnd() || token.raw.slice(0, end);
+    }
+    return token;
+  }
+}
+
 /** Renders one token stream and derives its first level-one heading title. */
 export function renderMarkdown(
   markdown: string,
@@ -27,6 +44,18 @@ export function renderMarkdown(
   const renderer = new rendererHost.Renderer();
   const defaultTable = renderer.table;
   const defaultCode = renderer.code;
+  const headingIds = new Set<string>();
+  const nextSuffix = new Map<string, number>();
+  renderer.heading = function ({ depth, tokens }: Tokens.Heading): string {
+    const text = plainTextFromTokens(tokens).trim().replace(/\s+/gu, "-") || "heading";
+    const base = /^(?:md2html-|fn(?:ref)?-\d)/u.test(text) ? `heading-${text}` : text;
+    let id = base;
+    let suffix = nextSuffix.get(base) ?? 2;
+    while (headingIds.has(id)) id = `${base}-${suffix++}`;
+    nextSuffix.set(base, suffix);
+    headingIds.add(id);
+    return `<h${depth} id="${escapeHtmlAttribute(id)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+  };
 
   renderer.html = ({ text }: Tokens.HTML | Tokens.Tag): string =>
     options.rawHtml === "allow" ? text : escapeHtmlText(text);
@@ -75,13 +104,15 @@ export function renderMarkdown(
     gfm: options.gfm,
     breaks: options.breaks,
     renderer,
-    extensions: [...footnote.extensions, definitionListExtension, ...inlineDecorationExtensions]
+    extensions: [...footnote.extensions, definitionListExtension, inlineDecorationExtension]
   });
+  if (options.breaks && !options.gfm) parser.setOptions({ tokenizer: new SoftBreakTokenizer() });
   const tokens = parser.lexer(markdown);
   footnote.finalizeTokens(tokens);
   const titleCandidate = tokens
     .filter((token): token is Tokens.Heading => token.type === "heading" && token.depth === 1)
-    .map((heading) => plainTextFromTokens(heading.tokens).replace(/[*_~`]/gu, "").trim())
+    .filter((heading) => !/^[*_~]+$/u.test(heading.text))
+    .map((heading) => plainTextFromTokens(heading.tokens).trim())
     .find((candidate) => candidate.length > 0);
 
   return {

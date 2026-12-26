@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,7 +28,7 @@ describe("convertMarkdownFile", () => {
     expect(result.outputPath).toBe(join(directory, "日本語 report.html"));
     expect(result.index).toBeUndefined();
     const html = await readFile(result.outputPath, "utf8");
-    expect(html).toContain("<h1>Report</h1>");
+    expect(html).toContain('<h1 id="Report">Report</h1>');
     expect(html).not.toContain('<nav class="md2html-index-back">');
   });
 
@@ -46,7 +46,7 @@ describe("convertMarkdownFile", () => {
 
     const result = await convertMarkdownFile(input, { output, force: true });
     expect(result.outputPath).toBe(output);
-    expect(await readFile(output, "utf8")).toContain("<h1>Input</h1>");
+    expect(await readFile(output, "utf8")).toContain('<h1 id="Input">Input</h1>');
   });
 
   it("rejects an output that refers to the same file as the input, even with force", async () => {
@@ -81,7 +81,46 @@ describe("convertMarkdownFile", () => {
     await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
-  it("propagates lang, defaultCss, and customCss to the index page", async () => {
+  it("protects a Markdown symlink pointing to the index", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, "article.md");
+    await writeFile(join(directory, "index.html"), "# Original");
+    await symlink("index.html", input);
+    await expect(convertMarkdownFile(input, { index: true })).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    expect(await readFile(input, "utf8")).toBe("# Original");
+    expect(await readdir(directory)).toHaveLength(2);
+  });
+
+  it("respects filesystem case rules before writing a new INDEX.html", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, "article.md");
+    const output = join(directory, "INDEX.html");
+    await writeFile(input, "# Article");
+    const ignoresCase = await access(join(directory, "ARTICLE.md")).then(() => true, () => false);
+    const result = convertMarkdownFile(input, { output, index: true });
+    if (ignoresCase) {
+      await expect(result).rejects.toMatchObject({ code: "INVALID_OPTION" });
+      expect(await readdir(directory)).toEqual(["article.md"]);
+    } else {
+      expect((await result).index?.entries[0]?.fileName).toBe("INDEX.html");
+      expect(await readFile(output, "utf8")).toContain("<title>Article</title>");
+    }
+  });
+
+  it("uses the same physical directory for article and index through symlink/..", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, "article.md");
+    await writeFile(input, "# Article");
+    await mkdir(join(directory, "real", "child"), { recursive: true });
+    await symlink(join(directory, "real", "child"), join(directory, "link"), "dir");
+    await writeFile(join(directory, "index.html"), "original");
+    const result = await convertMarkdownFile(input, { output: `${directory}/link/../a.html`, index: true });
+    expect(await readFile(join(directory, "index.html"), "utf8")).toBe("original");
+    expect(await readFile(join(directory, "real", "index.html"), "utf8")).toContain('href="a.html"');
+    expect(result.index?.entries[0]?.createdAt).toBeInstanceOf(Date);
+  });
+
+  it("lists both existing and newly generated articles", async () => {
     const directory = await temporaryDirectory();
     const input = join(directory, "report.md");
     await writeFile(input, "# Report", "utf8");

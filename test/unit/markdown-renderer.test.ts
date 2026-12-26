@@ -37,7 +37,7 @@ const answer = 42;
 `, safeOptions).bodyHtml;
 
     for (const expected of [
-      "<h1>Heading</h1>", "<p>Paragraph", "<strong>bold</strong>", "<em>italic</em>",
+      '<h1 id="Heading">Heading</h1>', "<p>Paragraph", "<strong>bold</strong>", "<em>italic</em>",
       "<del>deleted</del>", '<a href="https://example.com">link</a>',
       '<a href="https://example.com" title="link title">titled link</a>',
       '<img src="https://example.com/image.png" alt="image">', "<blockquote>", "<ul>", "<ol>",
@@ -53,7 +53,8 @@ const answer = 42;
   it("honors gfm and breaks options", () => {
     expect(renderMarkdown("one\ntwo", { ...safeOptions, breaks: false }).bodyHtml).toContain("one\ntwo");
     expect(renderMarkdown("one\ntwo", { ...safeOptions, breaks: true }).bodyHtml).toContain("one<br>two");
-    expect(renderMarkdown("~~gone~~", { ...safeOptions, gfm: false }).bodyHtml).not.toContain("<del>");
+    expect(renderMarkdown("~~gone~~", { ...safeOptions, gfm: false }).bodyHtml).toContain("~~gone~~");
+    expect(renderMarkdown("one\ntwo", { ...safeOptions, gfm: false, breaks: true }).bodyHtml).toContain("one<br>two");
   });
 
   it("derives a first non-empty H1 candidate from inline tokens", () => {
@@ -61,6 +62,17 @@ const answer = 42;
     expect(renderMarkdown("# **First** `title`\n# Second", safeOptions).titleCandidate).toBe("First title");
     expect(renderMarkdown("# ***\n# Actual", safeOptions).titleCandidate).toBe("Actual");
     expect(renderMarkdown("# 日本語の見出し", safeOptions).titleCandidate).toBe("日本語の見出し");
+  });
+
+  it("preserves literal punctuation and assigns unique escaped heading IDs", () => {
+    const input = '# `user_id` / foo_bar / a*b / ~home\n\n## 見出し\n## 見出し\n## 見出し-2\n## A "B"\n[移動](#見出し)';
+    const result = renderMarkdown(input, safeOptions);
+    expect(result.titleCandidate).toBe("user_id / foo_bar / a*b / ~home");
+    expect(result.bodyHtml).toContain('id="見出し"');
+    expect(result.bodyHtml).toContain('id="見出し-2"');
+    expect(result.bodyHtml).toContain('id="見出し-2-2"');
+    expect(result.bodyHtml).toContain('id="A-&quot;B&quot;"');
+    expect(result.bodyHtml).toContain('href="#見出し"');
   });
 
   it("escapes block and inline raw HTML by default and only allows it explicitly", () => {
