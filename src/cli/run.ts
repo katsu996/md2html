@@ -51,8 +51,11 @@ export async function runCli(
     const plan = await resolvePathPlan(effective, workingDirectory);
     const markdown = plan.stdin
       ? await readUtf8FromStdin(io.stdin)
-      : await readInputFile(plan.inputPath, plan.inputDisplayName);
-    const customCss = await readCssFiles(plan.cssPaths, plan.cssDisplayNames);
+      : await readInputFile(plan.inputPath, plan.inputDisplayName, "input");
+    const customCss: string[] = [];
+    for (const { path, displayName } of plan.cssFiles) {
+      customCss.push(await readInputFile(path, displayName, "CSS"));
+    }
     const options = normalizeFileOptions({
       title: effective.title,
       lang: effective.lang,
@@ -80,25 +83,12 @@ export async function runCli(
   }
 }
 
-async function readInputFile(path: string, displayName: string): Promise<string> {
+async function readInputFile(path: string, displayName: string, kind: "input" | "CSS"): Promise<string> {
   try {
     return await readFile(path, "utf8");
   } catch (error) {
-    throw new CliOperationError(`Cannot read input file: ${displayName}`, error);
+    throw new CliOperationError(`Cannot read ${kind} file: ${displayName}`, error);
   }
-}
-
-async function readCssFiles(paths: readonly string[], displayNames: readonly string[]): Promise<string[]> {
-  const css: string[] = [];
-  for (const [index, path] of paths.entries()) {
-    const displayName = displayNames[index] ?? path;
-    try {
-      css.push(await readFile(path, "utf8"));
-    } catch (error) {
-      throw new CliOperationError(`Cannot read CSS file: ${displayName}`, error);
-    }
-  }
-  return css;
 }
 
 async function readUtf8FromStdin(input: AsyncIterable<unknown>): Promise<string> {

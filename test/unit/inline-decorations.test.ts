@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderMarkdown } from "../../src/core/markdown-renderer.js";
+import { renderMarkdown } from "../../src/core/markdown/renderer.js";
 
 const safeOptions = { rawHtml: "escape" as const, gfm: true, breaks: false };
 
@@ -35,6 +35,20 @@ describe("Inline decorations", () => {
     const html = renderMarkdown("==**太字**== ^`code`^\n", safeOptions).bodyHtml;
     expect(html).toContain("<mark><strong>太字</strong></mark>");
     expect(html).toContain("<sup><code>code</code></sup>");
+  });
+
+  it.each([
+    ["==`a==b`==", "<mark><code>a==b</code></mark>"],
+    ["++`i++`++", "<ins><code>i++</code></ins>"],
+    ["==``a`==b``==", "<mark><code>a`==b</code></mark>"],
+    ["==1 + 1 = 2==", "<mark>1 + 1 = 2</mark>"],
+    ["==[doc](?a=1)==", '<mark><a href="?a=1">doc</a></mark>'],
+    ["==a \\== b==", "<mark>a == b</mark>"],
+    ["==a\nb==", "==a\nb=="],
+    ["==`a==\nb`", "==<code>a== b</code>"],
+    ["==``a==", "<mark>``a</mark>"]
+  ])("preserves inline content in %s", (source, expected) => {
+    expect(renderMarkdown(source, safeOptions).bodyHtml).toBe(`<p>${expected}</p>\n`);
   });
 
   it("keeps GFM strikethrough working alongside subscript", () => {

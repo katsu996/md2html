@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { temporaryDirectory } from "../helpers/temporary-directory.js";
 
 import {
   convertMarkdownFile,
@@ -57,43 +57,35 @@ describe("public API", () => {
 
 describe("public index APIs", () => {
   it("converts Markdown files and regenerates the index via the public API", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "md2html-api-index-test-"));
-    try {
-      const input = join(directory, "report.md");
-      await writeFile(input, "# Report", "utf8");
-      await writeFile(join(directory, "handmade.html"), "<html></html>", "utf8");
-      await mkdir(join(directory, "public"), { recursive: true });
+    const directory = await temporaryDirectory();
+    const input = join(directory, "report.md");
+    await writeFile(input, "# Report", "utf8");
+    await writeFile(join(directory, "handmade.html"), "<html></html>", "utf8");
+    await mkdir(join(directory, "public"), { recursive: true });
 
-      const result = await convertMarkdownFile(input, {
-        output: join(directory, "public", "report.html"),
-        index: true,
-        siteTitle: "資料一覧"
-      });
+    const result = await convertMarkdownFile(input, {
+      output: join(directory, "public", "report.html"),
+      index: true,
+      siteTitle: "資料一覧"
+    });
 
-      expect(result.index?.entries.map((entry) => entry.fileName)).toEqual(["report.html"]);
-      const indexHtml = await readFile(join(directory, "public", "index.html"), "utf8");
-      expect(indexHtml).toContain("<h1>資料一覧</h1>");
-      expect(indexHtml).toContain('<a href="report.html">report.html</a>');
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+    expect(result.index?.entries.map((entry) => entry.fileName)).toEqual(["report.html"]);
+    const indexHtml = await readFile(join(directory, "public", "index.html"), "utf8");
+    expect(indexHtml).toContain("<h1>資料一覧</h1>");
+    expect(indexHtml).toContain('<a href="report.html">report.html</a>');
   });
 
   it("updates the index alone without rewriting existing HTML files", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "md2html-api-index-test-"));
-    try {
-      const existing = join(directory, "handmade.html");
-      const content = "<html>hand written</html>";
-      await writeFile(existing, content, "utf8");
+    const directory = await temporaryDirectory();
+    const existing = join(directory, "handmade.html");
+    const content = "<html>hand written</html>";
+    await writeFile(existing, content, "utf8");
 
-      const result = await generateIndex(directory, { siteTitle: "目次" });
+    const result = await generateIndex(directory, { siteTitle: "目次" });
 
-      expect(result.indexPath).toBe(join(directory, "index.html"));
-      expect(result.entries.map((entry) => entry.fileName)).toEqual(["handmade.html"]);
-      expect(await readFile(existing, "utf8")).toBe(content);
-      expect(await readFile(join(directory, "index.html"), "utf8")).toContain("handmade.html");
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+    expect(result.indexPath).toBe(join(directory, "index.html"));
+    expect(result.entries.map((entry) => entry.fileName)).toEqual(["handmade.html"]);
+    expect(await readFile(existing, "utf8")).toBe(content);
+    expect(await readFile(join(directory, "index.html"), "utf8")).toContain("handmade.html");
   });
 });

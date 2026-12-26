@@ -8,49 +8,20 @@ import type { CliRunArguments } from "./args.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 
 const CONFIG_FILE_NAMES = [".md2htmlrc", ".md2htmlrc.json", "md2html.config.json"] as const;
-const CONFIG_KEYS = new Set(["css", "title", "lang", "defaultCss", "allowHtml"]);
+const CONFIG_KEYS = ["css", "title", "lang", "defaultCss", "allowHtml"] as const;
 
-/**
- * @internal Normalized project configuration.
- *
- * Wrapped with its source location by {@link LoadedCliConfig} and merged with
- * {@link CliRunArguments} into {@link EffectiveCliRunArguments} by
- * {@link resolveCliConfiguration}.
- */
-export interface NormalizedCliConfig {
-  css: string[] | undefined;
-  title: string | undefined;
-  lang: string | undefined;
-  defaultCss: boolean | undefined;
-  allowHtml: boolean | undefined;
-}
+type NormalizedCliConfig = Pick<CliRunArguments, typeof CONFIG_KEYS[number]>;
 
-/**
- * @internal Normalized configuration paired with its source file location.
- *
- * Wraps {@link NormalizedCliConfig}; consumed by {@link resolveCliConfiguration}
- * together with {@link CliRunArguments}.
- */
-export interface LoadedCliConfig {
+interface LoadedCliConfig {
   value: NormalizedCliConfig;
   path: string;
   directory: string;
 }
 
 /** CLI values after project configuration; conversion defaults are applied in core. */
-export interface EffectiveCliRunArguments {
-  input: string;
-  output: string | undefined;
+export interface EffectiveCliRunArguments extends Omit<CliRunArguments, "config" | "searchConfig" | "css"> {
   css: string[];
   cssBaseDirectory: string;
-  title: string | undefined;
-  lang: string | undefined;
-  defaultCss: boolean | undefined;
-  allowHtml: boolean | undefined;
-  index: boolean;
-  siteTitle: string | undefined;
-  stdout: boolean;
-  force: boolean;
   configPath: string | undefined;
 }
 
@@ -181,7 +152,7 @@ function normalizeConfig(value: unknown, path: string): NormalizedCliConfig {
   }
 
   for (const key of Object.keys(value)) {
-    if (!CONFIG_KEYS.has(key)) {
+    if (!CONFIG_KEYS.some((name) => name === key)) {
       throw new CliUsageError(`Unknown md2html configuration option "${key}" in: ${path}`);
     }
   }

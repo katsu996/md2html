@@ -62,7 +62,7 @@ describe("DEFAULT_CSS", () => {
     expect(DEFAULT_CSS).toContain("--md2html-canvas: #f6f5f4");
     expect(DEFAULT_CSS).toContain("--md2html-surface: #ffffff");
     expect(DEFAULT_CSS).toContain("--md2html-ink: #000000");
-    expect(DEFAULT_CSS).toContain("--md2html-accent: #0075de");
+    expect(DEFAULT_CSS).toContain("--md2html-accent: #006fd4");
   });
 
   it("defines the same dark values for manual dark and auto dark", () => {
@@ -129,7 +129,7 @@ describe("DEFAULT_CSS", () => {
     expect(declarationBlock(".md2html td:not([align])")).toContain("text-align: left");
   });
 
-  it("keeps focus contrast at least 3:1 on the canvas and article in both themes", () => {
+  it("keeps focus contrast at 3:1 and link contrast at 4.5:1 on their backgrounds", () => {
     function luminance(block: string, name: string): number {
       const color = new RegExp(`--md2html-${name}: #([a-f0-9]{6})`).exec(block)![1]!;
       return [0.2126, 0.7152, 0.0722].reduce((total, weight, i) => {
@@ -139,10 +139,16 @@ describe("DEFAULT_CSS", () => {
     }
     for (const selector of [":root", 'html[data-md2html-theme="dark"]']) {
       const block = declarationBlock(selector);
-      const focus = luminance(block, "focus");
-      for (const name of ["canvas", "surface"]) {
-        const background = luminance(block, name);
-        expect((Math.max(focus, background) + 0.05) / (Math.min(focus, background) + 0.05)).toBeGreaterThanOrEqual(3);
+      for (const [color, backgrounds, minimum] of [
+        ["focus", ["canvas", "surface"], 3],
+        ["accent", ["surface", "code-surface"], 4.5]
+      ] as const) {
+        const foreground = luminance(block, color);
+        for (const name of backgrounds) {
+          const background = luminance(block, name);
+          const ratio = (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+          expect(ratio).toBeGreaterThanOrEqual(minimum);
+        }
       }
     }
   });

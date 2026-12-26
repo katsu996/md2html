@@ -5,7 +5,7 @@ const LIGHT_THEME = `  color-scheme: light;
   --md2html-text: #31302e;
   --md2html-muted: #615d59;
   --md2html-border: #e6e6e6;
-  --md2html-accent: #0075de;
+  --md2html-accent: #006fd4;
   --md2html-focus: #0075de;
   --md2html-code-surface: #f6f5f4;
   --md2html-control-surface: #ffffff;

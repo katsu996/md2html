@@ -75,6 +75,8 @@ MarkdownファイルをHTMLファイルへ変換するNode.js向けAPIです。
 
 `index`を有効にした出力HTMLには「目次へ戻る」リンクが追加されます。`ConvertOptions`（`title`、`lang`、`defaultCss`、`customCss`等）も指定でき、`lang`・`defaultCss`・`customCss`は目次ページへも引き継がれます。
 
+`index: true`（CLIでは`--index`）で出力先の`index.html`がディレクトリの場合、記事を書き込む前にエラーになります。記事の保存後に目次更新だけが失敗した場合は、保存済みの記事のパスをエラーに表示します。記事は削除されないので、原因を解消した後に`generateIndex()`で目次だけを再生成できます。
+
 ### `generateIndex(folderPath, options)`
 
 既存HTMLだけを対象に、目次（`index.html`）を作成・更新します。既存の`index.html`は手書きでも置換します。それ以外のHTMLは変更しません。
@@ -244,7 +246,7 @@ pnpm run check:package
 pnpm exec vitest bench --run
 ```
 
-`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballを一時ディレクトリに展開し、CLIのバージョン、ESMとCJSの型チェック・実行、ブラウザ用バンドルを確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
+`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballを一時ディレクトリに展開し、CLIのバージョン、ESMとCJSの型チェック・実行（混在時のクラスの同一性を含む）、ブラウザ用バンドルを確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
 
 ### リリース失敗時の再開
 

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 
 import manifest from "../../package.json" with { type: "json" };
 import { helpText, parseCliArguments, VERSION } from "../../src/cli/args.js";
-import { CliUsageError } from "../../src/cli/errors.js";
 import {
   defaultOutputPath,
   inputBasenameWithoutExtension
@@ -102,13 +101,13 @@ describe("CLI path policy", () => {
     });
     expect(plan.inputPath).toBe(resolve(input));
     expect(plan).toMatchObject({ stdout: false, outputPath: join(await realpath(directory), "output.html") });
-    expect(plan.cssPaths).toEqual([resolve(css)]);
+    expect(plan.cssFiles).toMatchObject([{ path: resolve(css), displayName: css }]);
 
     await expect(resolvePathPlan({
       input, output: join(directory, "nested", "..", "input file.md"), css: [], title: undefined,
       lang: undefined, defaultCss: true, allowHtml: false, index: false, siteTitle: undefined, stdout: false, force: true,
       cssBaseDirectory: directory, configPath: undefined
-    })).rejects.toBeInstanceOf(CliUsageError);
+    })).rejects.toMatchObject({ code: "INVALID_OPTION" });
     await expect(resolvePathPlan({
       input, output: css, css: [css], title: undefined, lang: undefined, defaultCss: true,
       allowHtml: false, index: false, siteTitle: undefined, stdout: false, force: true, cssBaseDirectory: directory, configPath: undefined
