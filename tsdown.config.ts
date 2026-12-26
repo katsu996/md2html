@@ -12,7 +12,9 @@ export default defineConfig([
     footer,
     outDir: "dist/lib",
     platform: "node",
-    format: ["esm", "cjs"],
+    format: ["cjs"],
+    // Share classes and private fields; TS node16 allows ESM → CJS, not the reverse.
+    copy: ["src/esm/index.mjs", "src/esm/index.d.mts"],
     target: "es2022",
     fixedExtension: true,
     dts: true,

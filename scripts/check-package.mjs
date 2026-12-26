@@ -26,10 +26,18 @@ try {
     if (!lib.convertMdToHtml("# Test").toString().includes("<title>Test</title>")) throw Error();
     new lib.Md2HtmlError("INVALID_ARGUMENT", "test");
     if (!lib.convertMarkdownFile || !lib.generateIndex) throw Error();`;
-  writeFileSync(join(cwd, "check.mts"), esm + check);
+  writeFileSync(join(cwd, "check.mts"), esm + check + `
+    import cjs = require("${manifest.name}");
+    if (Object.keys(lib).sort().join() !== Object.keys(cjs).sort().join()) throw Error("ESM and CJS exports differ");
+    const document: cjs.HtmlDocument = lib.convertMdToHtml("# Mixed");
+    if (!(document instanceof cjs.HtmlDocument) || lib.Md2HtmlError !== cjs.Md2HtmlError) {
+      throw Error("ESM and CJS must share their public classes");
+    }`);
   writeFileSync(join(cwd, "check.cts"), `import lib = require("${manifest.name}");` + check);
   const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
-  execFileSync(process.execPath, [tsc, "--module", "nodenext", "--target", "es2022", "--strict", "check.mts", "check.cts"], { cwd, stdio: "inherit" });
+  for (const mode of ["node16", "nodenext"]) {
+    execFileSync(process.execPath, [tsc, "--module", mode, "--target", "es2022", "--strict", "check.mts", "check.cts"], { cwd, stdio: "inherit" });
+  }
   for (const file of ["check.mjs", "check.cjs"]) execFileSync(process.execPath, [file], { cwd });
 
   writeFileSync(join(cwd, "browser.mjs"), esm + 'console.log(lib.convertMdToHtml("# Test").toString());');
