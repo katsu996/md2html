@@ -1,29 +1,23 @@
+import { DEFAULT_CSS } from "../styles/default-css.js";
 import { escapeHtmlAttribute, escapeHtmlText, escapeStyleRawText } from "../utils/escape.js";
 import { THEME_CONTROL_SCRIPT, THEME_TOGGLE_HTML } from "./theme-control.js";
 
-/**
- * Input for {@link buildHtmlDocument}.
- *
- * Assembled by `HtmlDocument.toString()` from {@link HtmlDocumentInitialState};
- * the two types share the same document data.
- */
-export interface HtmlTemplateInput {
-  bodyHtml: string;
+export interface DocumentState {
+  readonly bodyHtml: string;
   title: string;
   lang: string;
-  defaultCss: string | undefined;
-  customCss: readonly string[];
-  /** Renders the "back to index" navigation before the article. */
-  backLink?: boolean;
+  defaultCss: boolean;
+  customCss: string[];
+  readonly backLink: boolean;
 }
 
-export function buildHtmlDocument(input: HtmlTemplateInput): string {
+export function buildHtmlDocument(input: Readonly<DocumentState>): string {
   const customCss = input.customCss.filter((css) => css.length > 0).join("\n");
-  const themeEnabled = input.defaultCss !== undefined;
+  const themeEnabled = input.defaultCss;
   const styles = [
-    input.defaultCss === undefined
-      ? undefined
-      : `<style id="md2html-default-css">\n${input.defaultCss}\n</style>`,
+    themeEnabled
+      ? `<style id="md2html-default-css">\n${DEFAULT_CSS}\n</style>`
+      : undefined,
     customCss.length === 0
       ? undefined
       : `<style id="md2html-custom-css">\n${escapeStyleRawText(customCss)}\n</style>`
