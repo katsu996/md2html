@@ -4,7 +4,7 @@ const mockedRenderer = vi.hoisted(() => ({ renderMarkdown: vi.fn() }));
 
 vi.mock("../../src/core/markdown-renderer.js", () => mockedRenderer);
 
-import { convertMarkdown } from "../../src/core/conversion/convert.js";
+import { convertMdToHtml } from "../../src/core/conversion/convert.js";
 import * as template from "../../src/core/html-template.js";
 import { Md2HtmlError } from "../../src/core/conversion/errors.js";
 
@@ -15,7 +15,7 @@ describe("conversion error boundary", () => {
     const cause = new Error("parser internals");
     renderMarkdown.mockImplementation(() => { throw cause; });
     try {
-      convertMarkdown("# Title", undefined, "Fallback");
+      convertMdToHtml("# Title");
       throw new Error("Expected conversion to fail");
     } catch (error) {
       expect(error).toMatchObject({ code: "MARKDOWN_PARSE_FAILED", cause });
@@ -27,7 +27,7 @@ describe("conversion error boundary", () => {
   it("reports template failures separately from parsing and preserves the cause", () => {
     const cause = new Error("template failure");
     renderMarkdown.mockReturnValueOnce({ bodyHtml: "<p>ok</p>" });
-    const document = convertMarkdown("ok", undefined, "Fallback");
+    const document = convertMdToHtml("ok");
     const build = vi.spyOn(template, "buildHtmlDocument").mockImplementationOnce(() => { throw cause; });
     try {
       expect(() => document.toString()).toThrow(expect.objectContaining({ code: "HTML_BUILD_FAILED", cause }));
@@ -39,7 +39,7 @@ describe("conversion error boundary", () => {
   it("preserves stable library errors raised by a renderer", () => {
     const failure = new Md2HtmlError("HTML_BUILD_FAILED", "known failure");
     renderMarkdown.mockImplementationOnce(() => { throw failure; });
-    expect(() => convertMarkdown("# Title", undefined, "Fallback")).toThrow(failure);
+    expect(() => convertMdToHtml("# Title")).toThrow(failure);
     renderMarkdown.mockReset();
   });
 });

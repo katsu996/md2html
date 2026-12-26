@@ -1,13 +1,13 @@
 import { Md2HtmlError } from "./conversion/errors.js";
 import type {
-  ConvertOptions,
+  NormalizedFileOptions,
   NormalizedConvertOptions,
   NormalizedIndexPageOptions,
   RawHtmlMode
 } from "./types.js";
 
 const LEADING_MARKDOWN_NOISE = new Set(["\u200B", "\u200C", "\u200D", "\u200E", "\u200F", "\u2060", "\uFEFF"]);
-const LANGUAGE_TAG = /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
+export const LANGUAGE_TAG = /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
 
 export function normalizeMarkdown(markdown: unknown): string {
   if (typeof markdown !== "string") {
@@ -21,42 +21,48 @@ export function normalizeMarkdown(markdown: unknown): string {
   return normalized;
 }
 
-export function normalizeConvertOptions(options: unknown): NormalizedConvertOptions {
-  if (options === undefined) {
-    return defaultOptions();
-  }
-
+function optionsRecord(options: unknown = {}, name = "Conversion"): Record<string, unknown> {
   if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new Md2HtmlError("INVALID_OPTION", "Conversion options must be an object.");
+    throw new Md2HtmlError("INVALID_OPTION", `${name} options must be an object.`);
   }
+  return options as Record<string, unknown>;
+}
 
-  const input = options as Record<string, unknown>;
-  const title = validateOptionalString(input.title, "title");
-  const lang = validateLanguage(input.lang);
-  const defaultCss = validateOptionalBoolean(input.defaultCss, "defaultCss", true);
-  const customCss = validateCustomCss(input.customCss);
-  const rawHtml = validateRawHtml(input.rawHtml);
-  const gfm = validateOptionalBoolean(input.gfm, "gfm", true);
-  const breaks = validateOptionalBoolean(input.breaks, "breaks", false);
+function normalizeDocumentOptions(input: Record<string, unknown>) {
+  return {
+    lang: validateDocumentLang(input.lang),
+    defaultCss: validateOptionalBoolean(input.defaultCss, "defaultCss", true),
+    customCss: validateCustomCss(input.customCss)
+  };
+}
 
-  return { title, lang, defaultCss, customCss, rawHtml, gfm, breaks };
+export function normalizeConvertOptions(options: unknown): NormalizedConvertOptions {
+  const input = optionsRecord(options);
+  return {
+    title: validateOptionalString(input.title, "title"),
+    ...normalizeDocumentOptions(input),
+    rawHtml: validateRawHtml(input.rawHtml),
+    gfm: validateOptionalBoolean(input.gfm, "gfm", true),
+    breaks: validateOptionalBoolean(input.breaks, "breaks", false)
+  };
+}
+
+export function normalizeFileOptions(options: unknown): NormalizedFileOptions {
+  const input = optionsRecord(options);
+  return {
+    output: validateOptionalString(input.output, "output"),
+    force: validateOptionalBoolean(input.force, "force", false),
+    index: validateOptionalBoolean(input.index, "index", false),
+    siteTitle: validateOptionalString(input.siteTitle, "siteTitle"),
+    ...normalizeConvertOptions(input)
+  };
 }
 
 export function normalizeIndexPageOptions(options: unknown): NormalizedIndexPageOptions {
-  if (options === undefined) {
-    return { siteTitle: undefined, lang: "und", defaultCss: true, customCss: [] };
-  }
-
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new Md2HtmlError("INVALID_OPTION", "Index page options must be an object.");
-  }
-
-  const input = options as Record<string, unknown>;
+  const input = optionsRecord(options, "Index page");
   return {
     siteTitle: validateOptionalString(input.siteTitle, "siteTitle"),
-    lang: validateLanguage(input.lang),
-    defaultCss: validateOptionalBoolean(input.defaultCss, "defaultCss", true),
-    customCss: validateCustomCss(input.customCss)
+    ...normalizeDocumentOptions(input)
   };
 }
 
@@ -65,10 +71,6 @@ export function validateDocumentTitle(value: unknown): string {
     throw new Md2HtmlError("INVALID_ARGUMENT", "Title must be a string.");
   }
   return value;
-}
-
-export function validateDocumentLang(value: unknown): string {
-  return validateLanguage(value);
 }
 
 export function validateDocumentCss(value: unknown): string {
@@ -85,18 +87,6 @@ export function validateDefaultCssEnabled(value: unknown): boolean {
   return value;
 }
 
-function defaultOptions(): NormalizedConvertOptions {
-  return {
-    title: undefined,
-    lang: "und",
-    defaultCss: true,
-    customCss: [],
-    rawHtml: "escape",
-    gfm: true,
-    breaks: false
-  };
-}
-
 function validateOptionalString(value: unknown, name: string): string | undefined {
   if (value === undefined) {
     return undefined;
@@ -107,7 +97,7 @@ function validateOptionalString(value: unknown, name: string): string | undefine
   return value;
 }
 
-function validateLanguage(value: unknown): string {
+export function validateDocumentLang(value: unknown): string {
   if (value === undefined) {
     return "und";
   }
@@ -129,8 +119,6 @@ function validateOptionalBoolean(value: unknown, name: string, fallback: boolean
   }
   return value;
 }
-
-export { validateOptionalBoolean, validateOptionalString };
 
 function validateCustomCss(value: unknown): string[] {
   if (value === undefined) {
@@ -162,5 +150,3 @@ function validateRawHtml(value: unknown): RawHtmlMode {
   }
   return value;
 }
-
-export type { ConvertOptions };

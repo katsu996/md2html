@@ -1,13 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
+import { LANGUAGE_TAG } from "../core/normalize.js";
+import { isNodeErrorWithCode } from "../utils/atomic-write.js";
 import { fromDirectory } from "../utils/paths.js";
 import type { CliRunArguments } from "./args.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 
 const CONFIG_FILE_NAMES = [".md2htmlrc", ".md2htmlrc.json", "md2html.config.json"] as const;
 const CONFIG_KEYS = new Set(["css", "title", "lang", "defaultCss", "allowHtml"]);
-const LANGUAGE_TAG = /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
 
 /**
  * @internal Normalized project configuration.
@@ -36,7 +37,7 @@ export interface LoadedCliConfig {
   directory: string;
 }
 
-/** Fully resolved CLI values after configuration and built-in defaults are applied. */
+/** CLI values after project configuration; conversion defaults are applied in core. */
 export interface EffectiveCliRunArguments {
   input: string;
   output: string | undefined;
@@ -44,8 +45,8 @@ export interface EffectiveCliRunArguments {
   cssBaseDirectory: string;
   title: string | undefined;
   lang: string | undefined;
-  defaultCss: boolean;
-  allowHtml: boolean;
+  defaultCss: boolean | undefined;
+  allowHtml: boolean | undefined;
   index: boolean;
   siteTitle: string | undefined;
   stdout: boolean;
@@ -74,8 +75,8 @@ export async function resolveCliConfiguration(
     cssBaseDirectory: hasCliCss ? startDirectory : loaded?.directory ?? startDirectory,
     title: args.title ?? config?.title,
     lang: args.lang ?? config?.lang,
-    defaultCss: args.defaultCss ?? config?.defaultCss ?? true,
-    allowHtml: args.allowHtml ?? config?.allowHtml ?? false,
+    defaultCss: args.defaultCss ?? config?.defaultCss,
+    allowHtml: args.allowHtml ?? config?.allowHtml,
     index: args.index,
     siteTitle: args.siteTitle,
     stdout: args.stdout,
@@ -239,8 +240,4 @@ function optionalBoolean(value: unknown, name: string, path: string): boolean | 
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNodeErrorWithCode(error: unknown, code: string): error is NodeJS.ErrnoException {
-  return typeof error === "object" && error !== null && "code" in error && error.code === code;
 }

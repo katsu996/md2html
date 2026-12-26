@@ -33,29 +33,25 @@ export async function generateIndex(
   }
 
   const normalizedOptions = normalizeIndexPageOptions(options);
-  const directory = await resolveFolder(folderPath);
+  return writeIndex(await resolveFolder(folderPath), normalizedOptions, folderPath);
+}
+
+/** Write to the resolved directory, retaining the caller's path for the result. */
+export async function writeIndex(
+  directory: string,
+  normalizedOptions: NormalizedIndexPageOptions,
+  folderPath: string
+): Promise<GenerateIndexResult> {
   const entries = await collectIndexEntries(directory);
   const html = buildIndexPageHtml(entries, normalizedOptions);
   const indexPath = join(directory, INDEX_FILE_NAME);
 
-  try {
-    await writeFileAtomically({
-      outputPath: indexPath,
-      content: html,
-      force: true,
-      createError: (message, cause) => new Md2HtmlError("FILE_WRITE_FAILED", message, cause)
-    });
-  } catch (error) {
-    if (error instanceof Md2HtmlError) {
-      throw error;
-    }
-    throw new Md2HtmlError("FILE_WRITE_FAILED", `Cannot write index file: ${indexPath}`, error);
-  }
+  await writeFileAtomically({ outputPath: indexPath, content: html, force: true });
 
   return { indexPath: indexResultPath(folderPath, indexPath), entries };
 }
 
-export function indexResultPath(folderPath: string, indexPath: string): string {
+function indexResultPath(folderPath: string, indexPath: string): string {
   return folderPath.split(sep).includes("..") ? indexPath : join(folderPath, INDEX_FILE_NAME);
 }
 
@@ -118,16 +114,12 @@ export function buildIndexPageHtml(
   options: Readonly<NormalizedIndexPageOptions>
 ): string {
   const title = options.siteTitle ?? DEFAULT_INDEX_TITLE;
-  const document = HtmlDocument.fromRenderedMarkdown(
-    indexBodyHtml(entries, title),
-    undefined,
+  return HtmlDocument.fromRenderedMarkdown({
+    ...options,
+    bodyHtml: indexBodyHtml(entries, title),
     title,
-    options.lang,
-    options.defaultCss,
-    options.customCss,
-    title
-  );
-  return document.toString();
+    backLink: false
+  }).toString();
 }
 
 function indexBodyHtml(entries: readonly IndexPageEntry[], title: string): string {

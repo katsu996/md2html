@@ -52,10 +52,9 @@ const OPTION_CONFIG = {
   version: { type: "boolean", short: "v" }
 } as const;
 
-export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
-  let parsed: ReturnType<typeof parseArgs>;
+function parseOptions(args: readonly string[]) {
   try {
-    parsed = parseArgs({
+    return parseArgs({
       args: [...args],
       options: OPTION_CONFIG,
       allowPositionals: true,
@@ -64,15 +63,15 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
   } catch (error) {
     throw new CliUsageError(errorMessage(error));
   }
+}
 
+export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
+  const parsed = parseOptions(args);
   if (parsed.values.help === true) {
     return { kind: "help" };
   }
   if (parsed.values.version === true) {
     return { kind: "version" };
-  }
-  if (parsed.positionals.length === 0) {
-    throw new CliUsageError("An input Markdown file or '-' is required.");
   }
   if (parsed.positionals.length > 1) {
     throw new CliUsageError("Only one input Markdown file or '-' may be specified.");
@@ -83,7 +82,7 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
     throw new CliUsageError("An input Markdown file or '-' is required.");
   }
 
-  const config = optionalString(parsed.values.config, "--config");
+  const config = parsed.values.config;
   if (config !== undefined && parsed.values["no-config"] === true) {
     throw new CliUsageError("--config and --no-config cannot be used together.");
   }
@@ -92,10 +91,10 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
     kind: "run",
     value: {
       input,
-      output: optionalString(parsed.values.output, "--output"),
-      css: optionalStringArray(parsed.values.css, "--css"),
-      title: optionalString(parsed.values.title, "--title"),
-      lang: optionalString(parsed.values.lang, "--lang"),
+      output: parsed.values.output,
+      css: parsed.values.css,
+      title: parsed.values.title,
+      lang: parsed.values.lang,
       defaultCss: booleanOverride(
         parsed.values["default-css"],
         parsed.values["no-default-css"],
@@ -110,7 +109,7 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
       ),
       stdout: parsed.values.stdout === true,
       index: parsed.values.index === true,
-      siteTitle: optionalString(parsed.values["site-title"], "--site-title"),
+      siteTitle: parsed.values["site-title"],
       force: parsed.values.force === true,
       config,
       searchConfig: parsed.values["no-config"] !== true
@@ -150,26 +149,9 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Invalid command line arguments.";
 }
 
-function optionalString(value: unknown, option: string): string | undefined {
-  if (value === undefined || typeof value === "string") {
-    return value;
-  }
-  throw new CliUsageError(`${option} requires a text value.`);
-}
-
-function optionalStringArray(value: unknown, option: string): string[] | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (Array.isArray(value) && value.every((entry) => typeof entry === "string")) {
-    return [...value];
-  }
-  throw new CliUsageError(`${option} requires one or more path values.`);
-}
-
 function booleanOverride(
-  enabled: unknown,
-  disabled: unknown,
+  enabled: boolean | undefined,
+  disabled: boolean | undefined,
   enabledOption: string,
   disabledOption: string
 ): boolean | undefined {

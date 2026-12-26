@@ -22,22 +22,28 @@ export type Md2HtmlErrorCode =
   | "FILE_WRITE_FAILED"
   | "INDEX_GENERATION_FAILED";
 
-export interface NormalizedConvertOptions {
-  title: string | undefined;
+interface NormalizedDocumentOptions {
   lang: string;
   defaultCss: boolean;
   customCss: string[];
+}
+
+export interface NormalizedConvertOptions extends NormalizedDocumentOptions {
+  title: string | undefined;
   rawHtml: RawHtmlMode;
   gfm: boolean;
   breaks: boolean;
 }
 
 /** Normalized options for {@link generateIndex}. */
-export interface NormalizedIndexPageOptions {
+export interface NormalizedIndexPageOptions extends NormalizedDocumentOptions {
   siteTitle: string | undefined;
-  lang: string;
-  defaultCss: boolean;
-  customCss: string[];
+}
+
+export interface NormalizedFileOptions extends NormalizedConvertOptions, NormalizedIndexPageOptions {
+  output: string | undefined;
+  force: boolean;
+  index: boolean;
 }
 
 /** One entry listed on the generated index page. */

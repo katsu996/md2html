@@ -1,43 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { runCli } from "../../src/cli/run.js";
 import { DEFAULT_CSS } from "../../src/styles/default-css.js";
-
-const tempDirectories: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(tempDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
-});
-
-async function temporaryDirectory(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "md2html-config-test-"));
-  tempDirectories.push(directory);
-  return directory;
-}
-
-function memoryIo(): {
-  io: { stdin: AsyncIterable<unknown>; stdout: { write(value: string): boolean }; stderr: { write(value: string): boolean } };
-  stdout: () => string;
-  stderr: () => string;
-} {
-  let stdout = "";
-  let stderr = "";
-  async function* stdin(): AsyncGenerator<never> {
-    yield* [];
-  }
-  return {
-    io: {
-      stdin: stdin(),
-      stdout: { write: (value) => { stdout += value; return true; } },
-      stderr: { write: (value) => { stderr += value; return true; } }
-    },
-    stdout: () => stdout,
-    stderr: () => stderr
-  };
-}
+import { temporaryDirectory } from "../helpers/temporary-directory.js";
+import { memoryIo } from "../helpers/memory-io.js";
 
 describe("CLI configuration", () => {
   it("finds a package.json config in a parent and resolves CSS from that package", async () => {
