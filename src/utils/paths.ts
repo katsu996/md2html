@@ -3,6 +3,7 @@ import { open, realpath, stat, unlink } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
 
 import { Md2HtmlError } from "../core/conversion/errors.js";
+import { isNodeErrorWithCode } from "./atomic-write.js";
 
 export const INDEX_FILE_NAME = "index.html";
 
@@ -25,7 +26,7 @@ async function fileIdentity(path: string): Promise<string | undefined> {
     const { dev, ino } = await stat(path, { bigint: true });
     return `${dev}:${ino}`;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    if (isNodeErrorWithCode(error, "ENOENT")) return undefined;
     throw error;
   }
 }

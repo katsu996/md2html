@@ -5,9 +5,9 @@ import { writeFileAtomically } from "../../utils/atomic-write.js";
 import { defaultOutputPath, inputBasenameWithoutExtension, prepareOutput } from "../../utils/paths.js";
 import { convertMarkdown } from "../conversion/convert.js";
 import { Md2HtmlError } from "../conversion/errors.js";
-import { generateIndex, indexResultPath } from "./index-page.js";
-import { validateOptionalBoolean, validateOptionalString } from "../normalize.js";
-import type { ConvertMarkdownFileOptions, ConvertMarkdownFileResult, ConvertOptions, GenerateIndexResult } from "../types.js";
+import { writeIndex } from "./index-page.js";
+import { normalizeFileOptions, normalizeMarkdown } from "../normalize.js";
+import type { ConvertMarkdownFileOptions, ConvertMarkdownFileResult, NormalizedFileOptions, GenerateIndexResult } from "../types.js";
 
 /** Converts a Markdown file and optionally regenerates its output folder's index. */
 export async function convertMarkdownFile(
@@ -17,29 +17,22 @@ export async function convertMarkdownFile(
   if (typeof inputPath !== "string" || inputPath.length === 0) {
     throw new Md2HtmlError("INVALID_ARGUMENT", "Input path must be a non-empty string.");
   }
-  if (options === null || typeof options !== "object" || Array.isArray(options)) {
-    throw new Md2HtmlError("INVALID_OPTION", "Conversion options must be an object.");
-  }
-  const outputPath = validateOptionalString(options.output, "output") ?? defaultOutputPath(inputPath);
-  const force = validateOptionalBoolean(options.force, "force", false);
-  const index = validateOptionalBoolean(options.index, "index", false);
-  validateOptionalString(options.siteTitle, "siteTitle");
-  const fileOptions = { ...options, force, index };
+  const fileOptions = normalizeFileOptions(options);
+  const outputPath = fileOptions.output ?? defaultOutputPath(inputPath);
   let markdown: string;
   try {
     markdown = await readFile(inputPath, "utf8");
   } catch (error) {
     throw new Md2HtmlError("FILE_READ_FAILED", `Cannot read input file: ${inputPath}`, error);
   }
-  const target = await prepareOutput(outputPath, index, [inputPath]);
-  const result = await writeConvertedFile(markdown, inputPath, target, fileOptions, outputPath);
-  if (result) result.indexPath = indexResultPath(dirname(outputPath), result.indexPath);
-  return { outputPath, index: result };
+  const target = await prepareOutput(outputPath, fileOptions.index, [inputPath]);
+  const index = await writeConvertedFile(markdown, inputPath, target, fileOptions, outputPath);
+  return { outputPath, index };
 }
 
-export function renderInput(markdown: string, inputPath: string | undefined, options: ConvertOptions, index = false): string {
+export function renderInput(markdown: string, inputPath: string | undefined, options: NormalizedFileOptions): string {
   const fallback = inputPath === undefined ? "Markdown Document" : inputBasenameWithoutExtension(inputPath);
-  return convertMarkdown(markdown, options, fallback, index).toString();
+  return convertMarkdown(normalizeMarkdown(markdown), options, fallback, options.index).toString();
 }
 
 /** Both CLI and file API supply the target validated by prepareOutput. */
@@ -47,15 +40,14 @@ export async function writeConvertedFile(
   markdown: string,
   inputPath: string | undefined,
   target: string,
-  options: ConvertMarkdownFileOptions,
-  displayName: string
+  options: NormalizedFileOptions,
+  outputPath: string
 ): Promise<GenerateIndexResult | undefined> {
   await writeFileAtomically({
     outputPath: target,
-    displayName,
-    content: renderInput(markdown, inputPath, options, options.index),
-    force: options.force ?? false,
-    createError: (message, cause) => new Md2HtmlError("FILE_WRITE_FAILED", message, cause)
+    displayName: outputPath,
+    content: renderInput(markdown, inputPath, options),
+    force: options.force
   });
-  return options.index ? generateIndex(dirname(target), options) : undefined;
+  return options.index ? writeIndex(dirname(target), options, dirname(outputPath)) : undefined;
 }

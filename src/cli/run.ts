@@ -8,7 +8,7 @@ import {
 
 import { renderInput, writeConvertedFile } from "../core/io/convert-file.js";
 import { Md2HtmlError } from "../core/conversion/errors.js";
-import type { ConvertMarkdownFileOptions } from "../core/types.js";
+import { normalizeFileOptions } from "../core/normalize.js";
 import { resolveCliConfiguration } from "./config.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 import { resolvePathPlan } from "./paths.js";
@@ -49,30 +49,24 @@ export async function runCli(
 
     const effective = await resolveCliConfiguration(parsed.value, workingDirectory);
     const plan = await resolvePathPlan(effective, workingDirectory);
-    if (effective.index && plan.stdout) {
-      throw new CliUsageError("--index cannot be used with --stdout.");
-    }
     const markdown = plan.stdin
       ? await readUtf8FromStdin(io.stdin)
       : await readInputFile(plan.inputPath, plan.inputDisplayName);
     const customCss = await readCssFiles(plan.cssPaths, plan.cssDisplayNames);
-    const options: ConvertMarkdownFileOptions = {
-      ...(effective.title === undefined ? {} : { title: effective.title }),
-      ...(effective.lang === undefined ? {} : { lang: effective.lang }),
-      ...(effective.siteTitle === undefined ? {} : { siteTitle: effective.siteTitle }),
+    const options = normalizeFileOptions({
+      title: effective.title,
+      lang: effective.lang,
+      siteTitle: effective.siteTitle,
       defaultCss: effective.defaultCss,
       customCss,
-      rawHtml: effective.allowHtml ? "allow" : "escape",
+      rawHtml: effective.allowHtml ? "allow" : undefined,
       force: effective.force,
       index: effective.index
-    };
+    });
 
     if (plan.stdout) {
       io.stdout.write(renderInput(markdown, plan.inputPath, options));
       return 0;
-    }
-    if (plan.outputPath === undefined || plan.outputDisplayName === undefined) {
-      throw new CliUsageError("An output destination could not be determined.");
     }
     await writeConvertedFile(markdown, plan.inputPath, plan.outputPath, options, plan.outputDisplayName);
     return 0;
@@ -86,10 +80,7 @@ export async function runCli(
   }
 }
 
-async function readInputFile(path: string | undefined, displayName: string): Promise<string> {
-  if (path === undefined) {
-    throw new CliOperationError("Input file path is unavailable.");
-  }
+async function readInputFile(path: string, displayName: string): Promise<string> {
   try {
     return await readFile(path, "utf8");
   } catch (error) {

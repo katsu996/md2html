@@ -94,6 +94,18 @@ describe("Footnotes", () => {
     expect(html).toContain("second");
   });
 
+  it("keeps references inside links literal without numbering them", () => {
+    const html = renderMarkdown("[前[^a]後](./doc) 本文[^b]\n\n[^a]: unused\n[^b]: used", safeOptions).bodyHtml;
+    expect(html).toContain('<a href="./doc">前[^a]後</a>');
+    expect(html).not.toContain("unused");
+    expect(html).toContain('id="fnref-1"');
+  });
+
+  it.each(["![icon](icon.png)", "![icon][i]"])("keeps notes after %s inside the link literal", (image) => {
+    const html = renderMarkdown(`[${image} 前[^n]後](doc)\n\n[i]: icon.png\n\n[^n]: unused`, safeOptions).bodyHtml;
+    expect(html).toBe('<p><a href="doc"><img src="icon.png" alt="icon"> 前[^n]後</a></p>\n');
+  });
+
   it("does not convert references inside code spans", () => {
     const html = renderMarkdown("`[^1]`\n\n[^1]: note\n", safeOptions).bodyHtml;
     expect(html).toContain("<code>[^1]</code>");

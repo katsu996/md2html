@@ -15,33 +15,25 @@ import {
  * which is why this type shares data with the template input.
  */
 export interface HtmlDocumentInitialState {
-  title: string | undefined;
+  bodyHtml: string;
+  title: string;
   lang: string;
   defaultCss: boolean;
   customCss: readonly string[];
-  fallbackTitle: string;
   backLink: boolean;
 }
 
 /** A mutable, chainable representation of a rendered HTML document. */
 export class HtmlDocument {
   readonly #bodyHtml: string;
-  readonly #titleCandidate: string | undefined;
-  readonly #fallbackTitle: string;
-  #title: string | undefined;
+  #title: string;
   #lang: string;
   #defaultCss: boolean;
   readonly #customCss: string[];
   readonly #backLink: boolean;
 
-  private constructor(
-    bodyHtml: string,
-    titleCandidate: string | undefined,
-    initialState: HtmlDocumentInitialState
-  ) {
-    this.#bodyHtml = bodyHtml;
-    this.#titleCandidate = titleCandidate;
-    this.#fallbackTitle = initialState.fallbackTitle;
+  private constructor(initialState: HtmlDocumentInitialState) {
+    this.#bodyHtml = initialState.bodyHtml;
     this.#title = initialState.title;
     this.#lang = initialState.lang;
     this.#defaultCss = initialState.defaultCss;
@@ -50,24 +42,8 @@ export class HtmlDocument {
   }
 
   /** @internal Creates a document from a single rendered Markdown token stream. */
-  static fromRenderedMarkdown(
-    bodyHtml: string,
-    titleCandidate: string | undefined,
-    title: string | undefined,
-    lang: string,
-    defaultCss: boolean,
-    customCss: readonly string[],
-    fallbackTitle: string,
-    backLink = false
-  ): HtmlDocument {
-    return new HtmlDocument(bodyHtml, titleCandidate, {
-      title,
-      lang,
-      defaultCss,
-      customCss,
-      fallbackTitle,
-      backLink
-    });
+  static fromRenderedMarkdown(initialState: HtmlDocumentInitialState): HtmlDocument {
+    return new HtmlDocument(initialState);
   }
 
   title(value: string): this {
@@ -94,7 +70,7 @@ export class HtmlDocument {
     try {
       return buildHtmlDocument({
         bodyHtml: this.#bodyHtml,
-        title: this.#title ?? (this.#titleCandidate || this.#fallbackTitle),
+        title: this.#title,
         lang: this.#lang,
         defaultCss: this.#defaultCss ? DEFAULT_CSS : undefined,
         customCss: this.#customCss,

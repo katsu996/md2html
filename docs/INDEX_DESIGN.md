@@ -11,7 +11,7 @@
 
 - CLIと`convertMarkdownFile()`は`src/utils/paths.ts`の`prepareOutput()`で出力先の親を`realpath()`で確定し、記事と目次の両方を入力・CSS・使用中の設定ファイルと照合する。既存ファイルはシンボリックリンクをたどり、デバイス番号・ファイル番号で比較する。衝突は記事を書き込む前に`INVALID_OPTION`（CLIでは終了コード2）で拒否する。
 - 記事名が`index.html`と大小文字だけ異なる場合は、未作成でも同じフォルダ内で排他的に作成した一時ファイルで大小文字の区別を判定し、一時ファイルを削除する。大小文字が区別される環境では別ファイルとして扱う。
-- 記事の書き込みと目次更新は`src/core/io/convert-file.ts`の`writeConvertedFile()`に集約する。`generateIndex()`単独でも親ディレクトリを確定してから収集・書き込みを行う。`..`を含むフォルダでは、誤ったパスへの正規化を避けるため`indexPath`に実際の絶対パスを返す。既存目次がシンボリックリンクの場合はリンク自体を置換し、参照先の記事は一覧に残す。
+- 記事の書き込みと目次更新は`src/core/io/convert-file.ts`の`writeConvertedFile()`に集約する。オプションを最初の非同期処理前に正規化し、記事と目次で同じCSS・言語設定を使う。目次の書き込みは`generateIndex()`と共通の`writeIndex()`が解決済みディレクトリに対して行う。`generateIndex()`単独でも親ディレクトリを確定してから収集・書き込みを行う。`..`を含むフォルダでは、誤ったパスへの正規化を避けるため`indexPath`に実際の絶対パスを返す。既存目次がシンボリックリンクの場合はリンク自体を置換し、参照先の記事は一覧に残す。
 
 ## 1. モジュール構成
 
@@ -215,7 +215,7 @@ export async function convertMarkdownFile(
 <article class="md2html">
 ```
 
-- 実装: `HtmlTemplateInput` に `backLink?: boolean` を追加し、`buildHtmlDocument()` が `true` のとき上記navを先頭body部品として出力する。`HtmlDocument.fromRenderedMarkdown()` に第8引数として透過し、内部ユースケース `convertMarkdown()` に第4引数 `backLink?: boolean` を追加する。公開ビルダーメソッドには公開しない（`convertMdToHtml()` の出力は変更されない）。
+- 実装: `HtmlTemplateInput` に `backLink?: boolean` を追加し、`buildHtmlDocument()` が `true` のとき上記navを先頭body部品として出力する。`HtmlDocument.fromRenderedMarkdown()` に初期状態オブジェクトの `backLink` として渡し、内部ユースケース `convertMarkdown()` に第4引数 `backLink?: boolean` を追加する。公開ビルダーメソッドには公開しない（`convertMdToHtml()` の出力は変更されない）。
 - `href` は常に `index.html`（同一フォルダ相対）。文言は「目次へ戻る」固定（FR-10）。
 - 注入対象は当該実行で書き込む出力HTMLのみ。既存HTMLの再書き込み・一括置換は行わない（FR-11）。`--index` なしでは `backLink` は渡らず現行出力と1バイトも変わらない。
 
@@ -268,7 +268,7 @@ export async function convertMarkdownFile(
 | --- | --- |
 | `convertMdToHtml()` / `HtmlDocument` 公開ビルダー | なし（`backLink` は内部経路のみ） |
 | 既存CLIオプション・設定ファイルキー・終了コード | なし（オプション追加のみ） |
-| `writeFileAtomically()` | `src/cli/run.ts` → `src/utils/atomic-write.ts` への移動。シグネチャ不変、CLIはimport差替のみ |
+| `writeFileAtomically()` | `src/utils/atomic-write.ts` が書き込み失敗を `FILE_WRITE_FAILED` に統一。公開完了後の一時ファイル削除失敗は書き込み失敗と区別する |
 | `DEFAULT_CSS` | セレクタ追記（既存セレクタ・変数を変更しない） |
 | `Md2HtmlErrorCode` | 3コード追加（既存コード値は不変、union拡張は非破壊） |
 | README / docs | `--index`・`--site-title`・新APIの追記、`docs/REQUIREMENTS.md` のリンク整備 |

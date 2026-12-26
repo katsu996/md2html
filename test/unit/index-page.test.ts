@@ -1,23 +1,11 @@
-import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { buildIndexPageHtml, collectIndexEntries, generateIndex } from "../../src/core/io/index-page.js";
 import { Md2HtmlError } from "../../src/core/conversion/errors.js";
 import type { IndexPageEntry, NormalizedIndexPageOptions } from "../../src/core/types.js";
-
-const tempDirectories: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(tempDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
-});
-
-async function temporaryDirectory(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "md2html-index-test-"));
-  tempDirectories.push(directory);
-  return directory;
-}
+import { temporaryDirectory } from "../helpers/temporary-directory.js";
 
 const defaultIndexOptions: NormalizedIndexPageOptions = {
   siteTitle: undefined, lang: "und", defaultCss: false, customCss: []

@@ -1,21 +1,9 @@
-import { access, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { convertMarkdownFile } from "../../src/core/io/convert-file.js";
-
-const tempDirectories: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(tempDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
-});
-
-async function temporaryDirectory(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "md2html-convert-file-test-"));
-  tempDirectories.push(directory);
-  return directory;
-}
+import { temporaryDirectory } from "../helpers/temporary-directory.js";
 
 describe("convertMarkdownFile", () => {
   it("writes the default output beside the input with a .html extension", async () => {
@@ -30,6 +18,30 @@ describe("convertMarkdownFile", () => {
     const html = await readFile(result.outputPath, "utf8");
     expect(html).toContain('<h1 id="Report">Report</h1>');
     expect(html).not.toContain('<nav class="md2html-index-back">');
+  });
+
+  it("writes and replaces a long but valid output name", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, `${"a".repeat(215)}.md`);
+    await writeFile(input, "# Before");
+    const { outputPath } = await convertMarkdownFile(input);
+    await writeFile(input, "# After");
+    await convertMarkdownFile(input, { force: true });
+    expect(await readFile(outputPath, "utf8")).toContain("<title>After</title>");
+    expect(await readdir(directory)).toHaveLength(2);
+  });
+
+  it("snapshots CSS before reading the file for both the article and the index", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, "input.md");
+    await writeFile(input, "# Title");
+    const customCss = ["p { color: green; }"];
+    const conversion = convertMarkdownFile(input, { customCss, index: true });
+    customCss[0] = "p { color: red; }";
+    const result = await conversion;
+    for (const path of [result.outputPath, result.index!.indexPath]) {
+      expect(await readFile(path, "utf8")).toContain("p { color: green; }");
+    }
   });
 
   it("respects the output path and force rules", async () => {

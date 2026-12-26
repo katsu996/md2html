@@ -1,7 +1,6 @@
-import { mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { realpath, symlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import manifest from "../../package.json" with { type: "json" };
 import { helpText, parseCliArguments, VERSION } from "../../src/cli/args.js";
@@ -11,18 +10,7 @@ import {
   inputBasenameWithoutExtension
 } from "../../src/utils/paths.js";
 import { resolvePathPlan } from "../../src/cli/paths.js";
-
-const tempDirectories: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(tempDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
-});
-
-async function temporaryDirectory(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "md2html-path-test-"));
-  tempDirectories.push(directory);
-  return directory;
-}
+import { temporaryDirectory } from "../helpers/temporary-directory.js";
 
 describe("CLI argument parsing", () => {
   it("parses every option, aliases, and repeated CSS in order", () => {
@@ -113,7 +101,7 @@ describe("CLI path policy", () => {
       cssBaseDirectory: directory, configPath: undefined
     });
     expect(plan.inputPath).toBe(resolve(input));
-    expect(plan.outputPath).toBe(join(await realpath(directory), "output.html"));
+    expect(plan).toMatchObject({ stdout: false, outputPath: join(await realpath(directory), "output.html") });
     expect(plan.cssPaths).toEqual([resolve(css)]);
 
     await expect(resolvePathPlan({

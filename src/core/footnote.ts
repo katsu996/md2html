@@ -44,6 +44,7 @@ export function createFootnoteExtension() {
     name: "footnoteRef",
     level: "inline",
     tokenizer(this, src): Tokens.Generic | undefined {
+      if (this.lexer.state.inLink) return undefined;
       const match = REFERENCE_PATTERN.exec(src);
       if (!match) return undefined;
       const definition = definitions.get(match[1]!);

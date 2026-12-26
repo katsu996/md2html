@@ -1,26 +1,16 @@
-import { access, mkdir, mkdtemp, open, readFile, readdir, rm, symlink, unlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { access, mkdir, open, readFile, readdir, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+
+import { temporaryDirectory } from "../helpers/temporary-directory.js";
+import { memoryIo } from "../helpers/memory-io.js";
 
 import manifest from "../../package.json" with { type: "json" };
 import { runCli as runCliWithConfig } from "../../src/cli/run.js";
-import { writeFileAtomically, type AtomicWriteOperations } from "../../src/utils/atomic-write.js";
+import { atomicWriteOperations, writeFileAtomically, type AtomicWriteOperations } from "../../src/utils/atomic-write.js";
 
 function writeWith(outputPath: string, force: boolean, operations: AtomicWriteOperations) {
-  return writeFileAtomically({ outputPath, force, operations, content: "NEW OUTPUT", createError: (message) => new Error(message) });
-}
-
-const tempDirectories: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(tempDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
-});
-
-async function temporaryDirectory(): Promise<string> {
-  const directory = await mkdtemp(join(tmpdir(), "md2html-cli-test-"));
-  tempDirectories.push(directory);
-  return directory;
+  return writeFileAtomically({ outputPath, force, operations, content: "NEW OUTPUT" });
 }
 
 async function runCli(
@@ -28,29 +18,6 @@ async function runCli(
   io: Parameters<typeof runCliWithConfig>[1]
 ): Promise<number> {
   return runCliWithConfig([...args, "--no-config"], io);
-}
-
-function memoryIo(input = ""): {
-  io: { stdin: AsyncIterable<unknown>; stdout: { write(value: string): boolean }; stderr: { write(value: string): boolean } };
-  stdout: () => string;
-  stderr: () => string;
-} {
-  let stdout = "";
-  let stderr = "";
-  async function* stdin(): AsyncGenerator<Buffer> {
-    if (input.length > 0) {
-      yield Buffer.from(input);
-    }
-  }
-  return {
-    io: {
-      stdin: stdin(),
-      stdout: { write: (value) => { stdout += value; return true; } },
-      stderr: { write: (value) => { stderr += value; return true; } }
-    },
-    stdout: () => stdout,
-    stderr: () => stderr
-  };
 }
 
 describe("CLI execution", () => {
@@ -229,6 +196,17 @@ describe("CLI execution", () => {
       rename: async () => undefined,
       unlink
     })).rejects.toThrow("Cannot access output file");
+  });
+
+  it("does not report publication failure when only temporary file cleanup fails", async () => {
+    const directory = await temporaryDirectory();
+    const output = join(directory, "output.html");
+    await writeWith(output, false, {
+      ...atomicWriteOperations,
+      unlink: async () => { throw new Error("simulated cleanup failure"); }
+    });
+    expect(await readFile(output, "utf8")).toBe("NEW OUTPUT");
+    expect((await readdir(directory)).filter((name) => name.endsWith(".md2html-tmp"))).toHaveLength(1);
   });
 
   it("reports a standard-input stream failure without writing HTML", async () => {

@@ -222,7 +222,7 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 依存と公開・実行環境を表す群です。
 
 - `dependencies`: `marked` のみ。`src/browser.ts`からNode.jsのファイル入出力処理を除外し、ブラウザ向けバンドルにNode.js組み込みモジュールが入らないことを検証します。
-- `devDependencies`: ビルド・検証用（`typescript`、`vitest`、`eslint`、`tsdown`、`publint`、`@arethetypeswrong/core` 等）。公開成果物には含まれません。
+- `devDependencies`: ビルド・検証用（`typescript`、`vitest`、`eslint`、`tsdown`、`publint`、`@arethetypeswrong/core` 等）。HTML文字参照のデコーダー（`entities/decode`）はライセンス表記とともに各成果物に組み込みます。
 - `repository`、`engines`（Node.js・pnpm固定）、`devEngines`、`publishConfig`（`access: public`）、`packageManager`（pnpm固定）
 
 `devDependencies` → `package` → `dependencies` という参照の橋は設定上不可避であり、コード分割の対象外です。ランタイム依存を追加する場合は Group C の方針（browser bundleへの混入有無、R-06の確認項目）に照らして検討してください。

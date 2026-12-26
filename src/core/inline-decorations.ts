@@ -12,8 +12,14 @@ export const inlineDecorationExtension: TokenizerAndRendererExtension = {
   level: "inline",
   start(src) {
     // Stop at Marked's own text boundaries instead of rescanning the whole remaining paragraph.
-    const next = /([\\<![`*_])|==|\+\+|\^|~/u.exec(src);
-    if (next && !next[1]) return next.index;
+    const next = this.lexer.options.breaks
+      ? /([\\<![`*_])|==|\+\+|\^|~|\n/u.exec(src)
+      : /([\\<![`*_])|==|\+\+|\^|~/u.exec(src);
+    if (!next || next[1]) return;
+    // Leave spaces before a soft break for the br tokenizer.
+    let end = next.index;
+    if (next[0] === "\n") while (src[end - 1] === " ") end--;
+    return end;
   },
   tokenizer(this, src, tokens) {
     const marker = src[0] as keyof typeof rules;

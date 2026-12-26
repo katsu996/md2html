@@ -2,35 +2,28 @@ import { HtmlDocument } from "../html-document.js";
 import { Md2HtmlError } from "./errors.js";
 import { renderMarkdown } from "../markdown-renderer.js";
 import { normalizeConvertOptions, normalizeMarkdown } from "../normalize.js";
-import type { ConvertOptions } from "../types.js";
+import type { ConvertOptions, NormalizedConvertOptions } from "../types.js";
 
 /** Converts Markdown into a mutable, complete HTML document. */
 export function convertMdToHtml(markdown: string, options?: Readonly<ConvertOptions>): HtmlDocument {
-  return convertMarkdown(markdown, options, "Markdown Document");
+  return convertMarkdown(normalizeMarkdown(markdown), normalizeConvertOptions(options), "Markdown Document");
 }
 
 /** @internal Shared conversion use-case used by the Node.js CLI and file conversion API. */
 export function convertMarkdown(
-  markdown: unknown,
-  options: unknown,
+  markdown: string,
+  options: NormalizedConvertOptions,
   fallbackTitle: string,
   backLink = false
 ): HtmlDocument {
-  const normalizedMarkdown = normalizeMarkdown(markdown);
-  const normalizedOptions = normalizeConvertOptions(options);
-
   try {
-    const rendered = renderMarkdown(normalizedMarkdown, normalizedOptions);
-    return HtmlDocument.fromRenderedMarkdown(
-      rendered.bodyHtml,
-      rendered.titleCandidate,
-      normalizedOptions.title,
-      normalizedOptions.lang,
-      normalizedOptions.defaultCss,
-      normalizedOptions.customCss,
-      fallbackTitle,
+    const { bodyHtml, titleCandidate } = renderMarkdown(markdown, options);
+    return HtmlDocument.fromRenderedMarkdown({
+      ...options,
+      bodyHtml,
+      title: options.title ?? (titleCandidate || fallbackTitle),
       backLink
-    );
+    });
   } catch (error) {
     if (error instanceof Md2HtmlError) {
       throw error;
