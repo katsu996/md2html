@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: Version increment to apply
+        description: Version increment, or resume the latest tagged package version
         required: true
         type: choice
         options:
           - patch
           - minor
           - major
+          - resume
 
 permissions:
   contents: write
@@ -46,6 +47,15 @@ jobs:
             exit 1
           fi
 
+      - name: Resume from the exact release commit on main
+        if: inputs.bump == 'resume'
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          ref="refs/tags/v${version}"
+          git merge-base --is-ancestor "${ref}^{commit}" HEAD
+          git checkout --detach "${ref}"
+          test "$(node -p "require('./package.json').version")" = "$version"
+
       - uses: ./.github/actions/setup
 
       - name: Read npm CLI version
@@ -68,7 +78,10 @@ jobs:
           '
 
       - name: Bump package version without committing
-        run: npm version "${{ inputs.bump }}" --no-git-tag-version
+        if: inputs.bump != 'resume'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: npm version "$BUMP" --no-git-tag-version
 
       - name: Read release version
         id: release-version
@@ -79,19 +92,24 @@ jobs:
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "Preparing ${PACKAGE_NAME}@${version} (${tag})"
 
-      - name: Check version conflicts
+      - name: Check release state
+        id: state
         env:
+          BUMP: ${{ inputs.bump }}
           RELEASE_TAG: ${{ steps.release-version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.release-version.outputs.version }}
         run: |
-          if git ls-remote --exit-code --refs origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+          if [ "$BUMP" != resume ] && git show-ref --verify --quiet "refs/tags/${RELEASE_TAG}"; then
             echo "Git tag ${RELEASE_TAG} already exists." >&2
             exit 1
           fi
-
-          if npm view "${PACKAGE_NAME}@${RELEASE_VERSION}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
-            echo "npm version ${PACKAGE_NAME}@${RELEASE_VERSION} already exists." >&2
-            exit 1
+          if metadata=$(npm view "${PACKAGE_NAME}@${RELEASE_VERSION}" dist.integrity --json --registry=https://registry.npmjs.org); then
+            test "$BUMP" = resume || { echo "Version already published" >&2; exit 1; }
+            integrity=$(jq -er 'select(type == "string" and startswith("sha512-"))' <<< "$metadata")
+            echo "integrity=$integrity" >> "$GITHUB_OUTPUT"
+          else
+            # Only a confirmed missing version permits publication. Network/auth failures must stop here.
+            jq -e '.error.code == "E404"' <<< "$metadata" >/dev/null
           fi
 
       - name: Typecheck
@@ -100,17 +118,11 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
-      - name: Test
-        run: pnpm test
-
       - name: Test coverage
         run: pnpm run test:coverage
 
       - name: Build and validate package
         run: pnpm run build
-
-      - name: Check package contents
-        run: pnpm pack --dry-run
 
       - name: Create release tarball
         id: package
@@ -118,14 +130,20 @@ jobs:
           package_directory="${RUNNER_TEMP}/md2html-package"
           mkdir -p "${package_directory}"
           pnpm pack --config.ignore-scripts=true --pack-destination "${package_directory}"
-          tarball="$(find "${package_directory}" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
-          if [ -z "${tarball}" ]; then
-            echo "Release tarball was not created." >&2
-            exit 1
-          fi
-          echo "tarball=${tarball}" >> "$GITHUB_OUTPUT"
+          tarballs=("${package_directory}"/*.tgz)
+          test "${#tarballs[@]}" = 1 && test -f "${tarballs[0]}" || exit 1
+          pnpm run check:package "${tarballs[0]}"
+          echo "tarball=${tarballs[0]}" >> "$GITHUB_OUTPUT"
 
-      - name: Commit release version
+      - name: Verify already published bytes before resuming
+        if: steps.state.outputs.integrity != ''
+        env:
+          RELEASE_TARBALL: ${{ steps.package.outputs.tarball }}
+          INTEGRITY: ${{ steps.state.outputs.integrity }}
+        run: test "sha512-$(openssl dgst -sha512 -binary "$RELEASE_TARBALL" | openssl base64 -A)" = "$INTEGRITY"
+
+      - name: Commit and push release version and tag together
+        if: inputs.bump != 'resume'
         env:
           RELEASE_TAG: ${{ steps.release-version.outputs.tag }}
         run: |
@@ -133,21 +151,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json
           git diff --cached --check
-          git commit -m "chore(release): ${RELEASE_TAG}"
-
-      - name: Create release tag
-        env:
-          RELEASE_TAG: ${{ steps.release-version.outputs.tag }}
-        run: git tag --annotate "${RELEASE_TAG}" --message "Release ${RELEASE_TAG}"
-
-      - name: Push release commit and tag
-        env:
-          RELEASE_TAG: ${{ steps.release-version.outputs.tag }}
-        run: |
-          git push origin HEAD:main
-          git push origin "${RELEASE_TAG}"
+          git commit -m "chore(release): ${RELEASE_TAG} に更新"
+          git tag --annotate "${RELEASE_TAG}" --message "Release ${RELEASE_TAG}"
+          git push --atomic origin HEAD:main "refs/tags/${RELEASE_TAG}"
 
       - name: Publish package to npm
+        if: steps.state.outputs.integrity == ''
         env:
           RELEASE_TARBALL: ${{ steps.package.outputs.tarball }}
         run: npm publish "${RELEASE_TARBALL}" --access public
@@ -156,4 +165,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.release-version.outputs.tag }}
-        run: gh release create "${RELEASE_TAG}" --verify-tag --generate-notes --title "${RELEASE_TAG}"
+        run: |
+          if ! gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" --verify-tag --generate-notes --title "${RELEASE_TAG}"
+          fi

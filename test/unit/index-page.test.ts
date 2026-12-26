@@ -168,6 +168,20 @@ describe("generateIndex", () => {
     expect(html).not.toContain('<a href="index.html">');
   });
 
+  it("resolves symlink/.. before listing and writing, without hiding the previous index symlink's target", async () => {
+    const directory = await temporaryDirectory();
+    const real = join(directory, "real");
+    await mkdir(join(real, "child"), { recursive: true });
+    await symlink(join(real, "child"), join(directory, "link"), "dir");
+    await writeFile(join(directory, "index.html"), "protected");
+    await writeFile(join(real, "article.html"), "article");
+    await symlink("article.html", join(real, "index.html"));
+    const result = await generateIndex(`${directory}/link/..`);
+    expect(await readFile(join(directory, "index.html"), "utf8")).toBe("protected");
+    expect(await readFile(result.indexPath, "utf8")).toContain('href="article.html"');
+    expect(await readFile(join(real, "article.html"), "utf8")).toBe("article");
+  });
+
   it("reflects deletions on the next run", async () => {
     const directory = await temporaryDirectory();
     await writeFile(join(directory, "a.html"), "<html></html>", "utf8");

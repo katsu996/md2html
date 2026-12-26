@@ -49,6 +49,19 @@ describe("Definition lists", () => {
     expect(fenceHtml).not.toContain("<dl>");
   });
 
+  it("keeps indented headings and fences as blocks", () => {
+    expect(renderMarkdown("   # Title\n: line", safeOptions).bodyHtml).toContain('<h1 id="Title">');
+    expect(renderMarkdown("   ```txt\n: code\n   ```", safeOptions).bodyHtml).toContain(': code\n</code>');
+  });
+
+  it("resolves forward links and numbers notes in display order", () => {
+    const html = renderMarkdown("用語\n: 説明[^n] [例][link]\n\n[^n]: 注釈\n\n[link]: /sample", safeOptions).bodyHtml;
+    expect(html).toContain('<a href="/sample">例</a>');
+    expect(html).toContain("注釈");
+    const ordered = renderMarkdown("[^a]: A\n[^b]: B\n\n本文[^a]\n\n用語\n: 説明[^b]", safeOptions).bodyHtml;
+    expect(ordered).toContain('本文<sup class="md2html-footnote-ref" id="fnref-1"');
+  });
+
   it("nests a definition list inside a list item on lazy continuation", () => {
     const html = renderMarkdown("- 項目\n: 説明\n", safeOptions).bodyHtml;
     expect(html).toContain("<li>");

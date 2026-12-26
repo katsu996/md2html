@@ -7,7 +7,7 @@ Markdown文字列または1つのMarkdownファイルを、既定スタイル込
 ## 対応環境
 
 - Node.js `24.24.0`（pnpmを使う場合は `12.30.0`）。公開パッケージの`engines`も完全一致を要求するため、別のパッチ版でも警告が出たり、厳格な環境ではインストールに失敗したりする場合があります。
-- ESM、CJS、およびES2022対応ブラウザバンドラー向けのライブラリ出力
+- Node.jsのESM・CJSと、`exports`の`browser`条件を解決するES2022対応バンドラーをサポートします。ブラウザでは文字列変換と`HtmlDocument`、`Md2HtmlError`、`DEFAULT_CSS`のみ利用できます。TypeScriptでもブラウザ用の型を選ぶ場合は`moduleResolution: "bundler"`で`customConditions: ["browser"]`を指定してください。
 
 公開パッケージ名は`@katsu996/md2html`です。公開後は次の形式で導入できます。
 
@@ -46,7 +46,9 @@ const html = convertMdToHtml("# Hello")
 | `customCss`  | `[]`                        | 文字列または文字列配列の追加CSS        |
 | `rawHtml`    | `escape`                    | `escape` または `allow`                |
 | `gfm`        | `true`                      | table、取り消し線、task list等を有効化 |
-| `breaks`     | `false`                     | 単一改行を`<br>`へ変換                 |
+| `breaks`     | `false`                     | `gfm`の設定にかかわらず単一改行を`<br>`へ変換 |
+
+見出しには、インライン装飾を除いたテキストの空白を`-`に置き換えたIDを付けます。大文字・小文字は維持し、重複時は`-2`、`-3`と連番を付けます。例えば`## 見出し`へは`[移動](#見出し)`でリンクできます。空の見出しは`heading`、テーマや脚注の予約名は`heading-`を付けたIDになります。
 
 `HtmlDocument`は`title(value)`、`lang(value)`、`customCss(css)`、`useDefaultCss(enabled?)`を持ち、すべて同一インスタンスを返します。CSSの適用順は、ブラウザ既定 → `DEFAULT_CSS` → `options.customCss` → `document.customCss()`の呼び出し順です。
 
@@ -75,7 +77,7 @@ MarkdownファイルをHTMLファイルへ変換するNode.js向けAPIです。
 
 ### `generateIndex(folderPath, options)`
 
-既存HTMLだけを対象に、目次（`index.html`）を作成・更新します。Markdown変換も既存HTMLの書き換えも行いません。
+既存HTMLだけを対象に、目次（`index.html`）を作成・更新します。既存の`index.html`は手書きでも置換します。それ以外のHTMLは変更しません。
 
 ```ts
 const result = await generateIndex("./public", { siteTitle: "資料一覧" });
@@ -130,7 +132,7 @@ md2html docs/report.md --index --site-title 資料一覧
 | `--force`              | `-f`        | 既存の出力ファイルを置換           |
 | `--help` / `--version` | `-h` / `-v` | ヘルプ / バージョン                |
 
-stdinでは`--stdout`または`--output`が必須です。ファイル入力では出力先を省略すると、拡張子を`.html`へ変更した同じディレクトリのファイルが選ばれます。既存出力は`--force`なしでは変更しません。入力Markdown、`--css`で渡したファイル、または実際に読み込んだ設定ファイルと同じ出力先は、`--force`を指定しても拒否します。
+stdinでは`--stdout`または`--output`が必須です。ファイル入力では出力先を省略すると、拡張子を`.html`へ変更した同じディレクトリのファイルが選ばれます。既存の記事は`--force`なしでは変更しません。`--index`を指定すると既存の`index.html`は`--force`なしでも置換します。記事と目次の両方について、入力Markdown、使用するCSS、読み込んだ設定ファイルとの衝突を、書き込み前に拒否します。`--force`でもこの保護は解除できません。大文字・小文字を区別しない環境では、`INDEX.html`も目次と同一扱いです。
 
 ### CLI設定ファイル
 
@@ -203,7 +205,7 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 
 - `name`、`version`、`description`、`license`、`author`
 - `type`（`module`）、`sideEffects: false`
-- `exports`（`./dist/lib/index` のESM/CJS条件と型定義）、`bin`（`md2html` → `./dist/bin/md2html.js`）
+- `exports`（`./dist/lib/index` のESM/CJS、`./dist/browser/index` のブラウザ用ESMと各型定義）、`bin`（`md2html` → `./dist/bin/md2html.js`）
 - `files`（`dist`、`README.md`、`LICENSE` のみ配布）
 
 ### Group B: Scripts
@@ -219,7 +221,7 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 
 依存と公開・実行環境を表す群です。
 
-- `dependencies`: `marked` のみ。ランタイム依存を1本に抑えることで、browser bundleへのNode.js builtin混入を防ぎます（[レビューガイド R-06](docs/REVIEW_GUIDE.md) と整合）。
+- `dependencies`: `marked` のみ。`src/browser.ts`からNode.jsのファイル入出力処理を除外し、ブラウザ向けバンドルにNode.js組み込みモジュールが入らないことを検証します。
 - `devDependencies`: ビルド・検証用（`typescript`、`vitest`、`eslint`、`tsdown`、`publint`、`@arethetypeswrong/core` 等）。公開成果物には含まれません。
 - `repository`、`engines`（Node.js・pnpm固定）、`devEngines`、`publishConfig`（`access: public`）、`packageManager`（pnpm固定）
 
@@ -238,7 +240,14 @@ pnpm run lint
 pnpm test
 pnpm run test:coverage
 pnpm run build
-pnpm pack --dry-run
+pnpm run check:package
+pnpm exec vitest bench --run
 ```
 
-`pnpm run build`はtsdownがpublintとattwを統合実行するため、パッケージ検証(package:check)は不要です。
+`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballを一時ディレクトリに展開し、CLIのバージョン、ESMとCJSの型チェック・実行、ブラウザ用バンドルを確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
+
+### リリース失敗時の再開
+
+Releaseワークフローはバージョン更新コミットとタグをまとめてpushします。push前に失敗した場合は原因を直し、同じ増分を指定して再実行します。push後にnpm公開やGitHub Release作成で失敗した場合は、`main`で新たにReleaseを起動し、`bump`に`resume`を選びます。次のバージョンへ進める前に行ってください。
+
+`resume`は`main`の`package.json`に対応するタグが履歴にあることを確認し、そのコミットから再ビルドします。npm未公開なら公開し、公開済みならtarballの整合性が一致した場合のみGitHub Release作成へ進みます。不一致やレジストリの通信エラーでは停止します。既存のタグや公開済みバージョンの上書きは行いません。

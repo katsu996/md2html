@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
+import { fromDirectory } from "../utils/paths.js";
 import type { CliRunArguments } from "./args.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 
@@ -59,7 +60,7 @@ export async function resolveCliConfiguration(
 ): Promise<EffectiveCliRunArguments> {
   const startDirectory = resolve(workingDirectory);
   const loaded = args.config !== undefined
-    ? await loadExplicitConfig(resolve(startDirectory, args.config))
+    ? await loadExplicitConfig(fromDirectory(startDirectory, args.config))
     : args.searchConfig
       ? await searchForConfig(startDirectory)
       : undefined;

@@ -5,14 +5,10 @@ import {
   stderr as processStderr,
   stdout as processStdout
 } from "node:process";
-import { basename, dirname, resolve } from "node:path";
 
-import { convertMarkdown } from "../core/conversion/convert.js";
+import { renderInput, writeConvertedFile } from "../core/io/convert-file.js";
 import { Md2HtmlError } from "../core/conversion/errors.js";
-import { generateIndex } from "../core/io/index-page.js";
-import { writeFileAtomically as writeFileAtomicallyCommon, type AtomicWriteOperations, atomicWriteOperations } from "../utils/atomic-write.js";
-import { inputBasenameWithoutExtension } from "../utils/paths.js";
-import type { IndexPageOptions } from "../core/types.js";
+import type { ConvertMarkdownFileOptions } from "../core/types.js";
 import { resolveCliConfiguration } from "./config.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 import { resolvePathPlan } from "./paths.js";
@@ -56,43 +52,29 @@ export async function runCli(
     if (effective.index && plan.stdout) {
       throw new CliUsageError("--index cannot be used with --stdout.");
     }
-    if (effective.index && plan.outputPath !== undefined
-      && basename(resolve(plan.outputPath)) === "index.html") {
-      throw new CliUsageError("--output cannot be index.html when --index is enabled; the index page would overwrite the converted HTML.");
-    }
     const markdown = plan.stdin
       ? await readUtf8FromStdin(io.stdin)
       : await readInputFile(plan.inputPath, plan.inputDisplayName);
     const customCss = await readCssFiles(plan.cssPaths, plan.cssDisplayNames);
-    const fallbackTitle = plan.inputPath === undefined
-      ? "Markdown Document"
-      : inputBasenameWithoutExtension(plan.inputPath);
-    const document = convertMarkdown(markdown, {
-      title: effective.title,
-      lang: effective.lang,
+    const options: ConvertMarkdownFileOptions = {
+      ...(effective.title === undefined ? {} : { title: effective.title }),
+      ...(effective.lang === undefined ? {} : { lang: effective.lang }),
+      ...(effective.siteTitle === undefined ? {} : { siteTitle: effective.siteTitle }),
       defaultCss: effective.defaultCss,
       customCss,
-      rawHtml: effective.allowHtml ? "allow" : "escape"
-    }, fallbackTitle, effective.index);
-    const html = document.toString();
+      rawHtml: effective.allowHtml ? "allow" : "escape",
+      force: effective.force,
+      index: effective.index
+    };
 
     if (plan.stdout) {
-      io.stdout.write(html);
+      io.stdout.write(renderInput(markdown, plan.inputPath, options));
       return 0;
     }
     if (plan.outputPath === undefined || plan.outputDisplayName === undefined) {
       throw new CliUsageError("An output destination could not be determined.");
     }
-    await writeFileAtomically(plan.outputPath, html, effective.force, plan.outputDisplayName);
-    if (effective.index && plan.outputPath !== undefined) {
-      const indexOptions: IndexPageOptions = {
-        ...(effective.siteTitle === undefined ? undefined : { siteTitle: effective.siteTitle }),
-        ...(effective.lang === undefined ? undefined : { lang: effective.lang }),
-        defaultCss: effective.defaultCss,
-        customCss
-      };
-      await generateIndex(dirname(plan.outputPath), indexOptions);
-    }
+    await writeConvertedFile(markdown, plan.inputPath, plan.outputPath, options, plan.outputDisplayName);
     return 0;
   } catch (error) {
     const code = exitCodeForError(error);
@@ -102,23 +84,6 @@ export async function runCli(
     }
     return code;
   }
-}
-
-export async function writeFileAtomically(
-  outputPath: string,
-  content: string,
-  force: boolean,
-  displayName = outputPath,
-  operations: AtomicWriteOperations = atomicWriteOperations
-): Promise<void> {
-  await writeFileAtomicallyCommon({
-    outputPath,
-    content,
-    force,
-    displayName,
-    operations,
-    createError: (message, cause) => new CliOperationError(message, cause)
-  });
 }
 
 async function readInputFile(path: string | undefined, displayName: string): Promise<string> {

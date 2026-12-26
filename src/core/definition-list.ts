@@ -10,7 +10,7 @@ const DEFINITION_LIST_PATTERN = /^([^\n]+)\n((?:[ \t]{0,3}:(?:[ \t][^\n]*)?(?:\n
 const DEFINITION_MARKER_PATTERN = /^[ \t]{0,3}:(?:[ \t]|$)/u;
 // A term line must not be another block construct; the extension runs before
 // every built-in block tokenizer, so anything it accepts never reaches them.
-const NON_TERM_PATTERN = /^(?:#{1,6}(?:\s|$)|>\s?|```|~~~|[ \t]{4}|\s{0,3}(?:[*+-]\s|\d+[.)]\s)|<|\[\^[^\]\n]+\]:|\s{0,3}:(?:\s|$)|[ \t]*$)/u;
+const NON_TERM_PATTERN = /^(?:[ \t]{4}| {0,3}(?:#{1,6}(?:\s|$)|>|```|~~~|[*+-]\s|\d+[.)]\s|<|\[[^\]\n]+\]:|:(?:\s|$)|(?:[-*_][ \t]*){3,}$))/u;
 
 /**
  * Block extension for definition lists (`Term` followed by `: definition` lines).
@@ -41,8 +41,8 @@ export const definitionListExtension: TokenizerAndRendererExtension = {
       return undefined;
     }
     const entry: DefinitionListEntry = {
-      term: this.lexer.inlineTokens(termText),
-      definitions: definitionTexts.map((definition) => this.lexer.inlineTokens(definition))
+      term: this.lexer.inline(termText),
+      definitions: definitionTexts.map((definition) => this.lexer.inline(definition))
     };
     return { type: "definitionList", raw: match[0], entry };
   },

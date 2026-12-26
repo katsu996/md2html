@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import manifest from "../../package.json" with { type: "json" };
 import { helpText, parseCliArguments, VERSION } from "../../src/cli/args.js";
 import { CliUsageError } from "../../src/cli/errors.js";
 import {
@@ -63,7 +64,7 @@ describe("CLI argument parsing", () => {
     expect(parseCliArguments(["-v"])).toEqual({ kind: "version" });
     expect(helpText()).toContain("--allow-html");
     expect(helpText()).toContain("--force");
-    expect(VERSION).toBe("1.0.0");
+    expect(VERSION).toBe(manifest.version);
   });
 
   it.each([
@@ -112,7 +113,7 @@ describe("CLI path policy", () => {
       cssBaseDirectory: directory, configPath: undefined
     });
     expect(plan.inputPath).toBe(resolve(input));
-    expect(plan.outputPath).toBe(resolve(directory, "output.html"));
+    expect(plan.outputPath).toBe(join(await realpath(directory), "output.html"));
     expect(plan.cssPaths).toEqual([resolve(css)]);
 
     await expect(resolvePathPlan({

@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 
-import { defaultOutputPath, pathsReferToSameFile } from "../utils/paths.js";
+import { defaultOutputPath, fromDirectory, prepareOutput } from "../utils/paths.js";
+import { Md2HtmlError } from "../core/conversion/errors.js";
 import type { EffectiveCliRunArguments } from "./config.js";
 import { CliUsageError } from "./errors.js";
 
@@ -37,21 +38,19 @@ export async function resolvePathPlan(
   }
 
   const baseDirectory = resolve(workingDirectory);
-  const inputPath = stdin ? undefined : resolve(baseDirectory, args.input);
-  const outputPath = determineOutputPath(args, inputPath, baseDirectory);
-  const cssPaths = args.css.map((path) => resolve(args.cssBaseDirectory, path));
+  const inputPath = stdin ? undefined : fromDirectory(baseDirectory, args.input);
+  let outputPath = determineOutputPath(args, inputPath, baseDirectory);
+  const cssPaths = args.css.map((path) => fromDirectory(args.cssBaseDirectory, path));
 
   if (outputPath !== undefined) {
     const protectedPaths = [inputPath, ...cssPaths].filter(
       (path): path is string => path !== undefined
     );
-    for (const protectedPath of protectedPaths) {
-      if (await pathsReferToSameFile(outputPath, protectedPath)) {
-        throw new CliUsageError("Output path must not be the input Markdown or a CSS input file.");
-      }
-    }
-    if (args.configPath !== undefined && await pathsReferToSameFile(outputPath, args.configPath)) {
-      throw new CliUsageError("Output path must not be the active configuration file.");
+    try {
+      outputPath = await prepareOutput(outputPath, args.index, protectedPaths, args.configPath);
+    } catch (error) {
+      if (error instanceof Md2HtmlError && error.code === "INVALID_OPTION") throw new CliUsageError(error.message);
+      throw error;
     }
   }
 
@@ -76,7 +75,7 @@ function determineOutputPath(
     return undefined;
   }
   if (args.output !== undefined) {
-    return resolve(workingDirectory, args.output);
+    return fromDirectory(workingDirectory, args.output);
   }
   if (inputPath === undefined) {
     return undefined;

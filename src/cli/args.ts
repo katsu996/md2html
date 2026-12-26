@@ -1,8 +1,9 @@
 import { parseArgs } from "node:util";
 
+import manifest from "../../package.json" with { type: "json" };
 import { CliUsageError } from "./errors.js";
 
-export const VERSION = "1.0.0";
+export const VERSION = manifest.version;
 
 export interface CliRunArguments {
   input: string;

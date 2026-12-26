@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { Rolldown } from "tsdown";
+import manifest from "../package.json" with { type: "json" };
+
+// A separate package scope prevents Node and TypeScript from resolving the repo's self-reference.
+const cwd = mkdtempSync(join(process.cwd(), ".package-check-"));
+try {
+  let tarball = process.argv[2];
+  if (!tarball) {
+    execFileSync("pnpm", ["pack", "--config.ignore-scripts=true", "--pack-destination", cwd]);
+    tarball = join(cwd, readdirSync(cwd).find((file) => file.endsWith(".tgz")));
+  }
+  const pkg = join(cwd, "node_modules", manifest.name);
+  mkdirSync(pkg, { recursive: true });
+  execFileSync("tar", ["-xzf", tarball, "--strip-components=1", "-C", pkg]);
+  writeFileSync(join(cwd, "package.json"), '{"private":true}');
+  const cli = join(pkg, manifest.bin.md2html);
+  assert.equal(execFileSync(process.execPath, [cli, "--version"], { encoding: "utf8" }).trim(), manifest.version);
+
+  const esm = `import * as lib from "${manifest.name}";`;
+  const check = `
+    if (!lib.convertMdToHtml("# Test").toString().includes("<title>Test</title>")) throw Error();
+    new lib.Md2HtmlError("INVALID_ARGUMENT", "test");
+    if (!lib.convertMarkdownFile || !lib.generateIndex) throw Error();`;
+  writeFileSync(join(cwd, "check.mts"), esm + check);
+  writeFileSync(join(cwd, "check.cts"), `import lib = require("${manifest.name}");` + check);
+  const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+  execFileSync(process.execPath, [tsc, "--module", "nodenext", "--target", "es2022", "--strict", "check.mts", "check.cts"], { cwd, stdio: "inherit" });
+  for (const file of ["check.mjs", "check.cjs"]) execFileSync(process.execPath, [file], { cwd });
+
+  writeFileSync(join(cwd, "browser.mjs"), esm + 'console.log(lib.convertMdToHtml("# Test").toString());');
+  const bundle = await Rolldown.rolldown({ cwd, input: "browser.mjs", platform: "browser", onwarn(warning) { throw Error(warning.message); } });
+  try {
+    const { output } = await bundle.generate({ format: "esm" });
+    assert.deepEqual(output[0].imports, []);
+    assert.doesNotMatch(output[0].code, /node:/);
+  } finally {
+    await bundle.close();
+  }
+  process.stdout.write(`Verified ${manifest.name}@${manifest.version}: CLI, ESM, CJS, types, browser\n`);
+} finally {
+  rmSync(cwd, { recursive: true, force: true });
+}

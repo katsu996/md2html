@@ -1,7 +1,8 @@
 import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
+import { INDEX_FILE_NAME } from "../../utils/paths.js";
 import { writeFileAtomically } from "../../utils/atomic-write.js";
 import { escapeHtmlAttribute, escapeHtmlText } from "../../utils/escape.js";
 import { HtmlDocument } from "../html-document.js";
@@ -14,7 +15,6 @@ import type {
   NormalizedIndexPageOptions
 } from "../types.js";
 
-const INDEX_FILE_NAME = "index.html";
 const HTML_EXTENSION = /\.html$/iu;
 const DEFAULT_INDEX_TITLE = "目次";
 const NO_ENTRIES_TEXT = "HTMLファイルはありません。";
@@ -33,9 +33,10 @@ export async function generateIndex(
   }
 
   const normalizedOptions = normalizeIndexPageOptions(options);
-  const entries = await collectIndexEntries(folderPath);
+  const directory = await resolveFolder(folderPath);
+  const entries = await collectIndexEntries(directory);
   const html = buildIndexPageHtml(entries, normalizedOptions);
-  const indexPath = join(folderPath, INDEX_FILE_NAME);
+  const indexPath = join(directory, INDEX_FILE_NAME);
 
   try {
     await writeFileAtomically({
@@ -51,7 +52,19 @@ export async function generateIndex(
     throw new Md2HtmlError("FILE_WRITE_FAILED", `Cannot write index file: ${indexPath}`, error);
   }
 
-  return { indexPath, entries };
+  return { indexPath: indexResultPath(folderPath, indexPath), entries };
+}
+
+export function indexResultPath(folderPath: string, indexPath: string): string {
+  return folderPath.split(sep).includes("..") ? indexPath : join(folderPath, INDEX_FILE_NAME);
+}
+
+async function resolveFolder(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    throw new Md2HtmlError("INDEX_GENERATION_FAILED", `Cannot read folder for index generation: ${path}`, error);
+  }
 }
 
 /**
@@ -71,10 +84,9 @@ export async function collectIndexEntries(folderPath: string): Promise<IndexPage
   }
 
   const indexPath = join(folderPath, INDEX_FILE_NAME);
-  // On case-insensitive filesystems a differently cased candidate (e.g. INDEX.html)
-  // is the same real file as the index to be written; realpath identity detects it
-  // without lowercasing names. On case-sensitive filesystems it stays listed.
-  const indexRealPath = await resolveRealPath(indexPath);
+  // An exact entry (including a symlink) is replaced by name, not by its referent.
+  const indexRealPath = dirents.some((entry) => entry.name === INDEX_FILE_NAME)
+    ? undefined : await resolveRealPath(indexPath);
 
   const entries: IndexPageEntry[] = [];
   for (const dirent of dirents) {
@@ -83,7 +95,8 @@ export async function collectIndexEntries(folderPath: string): Promise<IndexPage
       continue;
     }
     const candidatePath = join(folderPath, fileName);
-    if (indexRealPath !== undefined && (await resolveRealPath(candidatePath)) === indexRealPath) {
+    if (indexRealPath !== undefined && fileName.toLowerCase() === INDEX_FILE_NAME
+      && (await resolveRealPath(candidatePath)) === indexRealPath) {
       continue;
     }
     const createdAt = await readCreationTime(candidatePath);

@@ -18,6 +18,13 @@ describe("Inline decorations", () => {
     expect(html).toContain("before <mark>mark</mark> middle <ins>ins</ins> after");
   });
 
+  it("finds decorations after long runs of built-in tokens", () => {
+    const text = "When building and testing **example** projects, please run the `test` command. ".repeat(4000);
+    const html = renderMarkdown(`${text}==end==`, safeOptions).bodyHtml;
+    expect(html.match(/<strong>/gu)).toHaveLength(4000);
+    expect(html).toContain("<mark>end</mark>");
+  });
+
   it("renders multiple occurrences on one line", () => {
     const html = renderMarkdown("==one== and ==two==\n", safeOptions).bodyHtml;
     expect(html).toContain("<mark>one</mark>");
@@ -41,6 +48,15 @@ describe("Inline decorations", () => {
     expect(html).toContain("<em>em</em>");
     expect(html).toContain("<em>em2</em>");
     expect(html).toContain("<mark>mark</mark>");
+  });
+
+  it("does not decorate programming language names or unresolved footnotes", () => {
+    const html = renderMarkdown("C++ と C++、本文[^a]と[^b]。", safeOptions).bodyHtml;
+    expect(html).toContain("C++ と C++、本文[^a]と[^b]。");
+    expect(renderMarkdown("C++17 と C++20", safeOptions).bodyHtml).toContain("C++17 と C++20");
+    const mixed = renderMarkdown("本文[^a]と[^b]。\n\n[^b]: note", safeOptions).bodyHtml;
+    expect(mixed).toContain("本文[^a]と<sup class=");
+    expect(mixed).toContain("note");
   });
 
   it("leaves unclosed markers as literal text", () => {

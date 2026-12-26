@@ -1,0 +1,10 @@
+import { bench } from "vitest";
+import { convertMdToHtml } from "../src/index.js";
+
+const sentence = "When building and testing **example** projects, please run the `test` command. ";
+for (const count of [1000, 2000, 4000]) {
+  const markdown = sentence.repeat(count);
+  bench(`single paragraph: ${markdown.length} characters`, () => {
+    convertMdToHtml(markdown).toString();
+  });
+}

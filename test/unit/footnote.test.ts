@@ -79,6 +79,21 @@ describe("Footnotes", () => {
     expect(html).toContain("二行目");
   });
 
+  it("keeps indented continuation paragraphs inside the note", () => {
+    const html = renderMarkdown("本文[^n]\n\n[^n]: 一行目\n\n    二行目\n\t三行目\n\n次の段落", safeOptions).bodyHtml;
+    expect(html).toContain("<p>次の段落</p>");
+    expect(html).toContain("<p>一行目</p>\n<p>二行目\n三行目");
+    expect(html).not.toContain("<pre>");
+  });
+
+  it("only follows references reachable from the article, including cycles", () => {
+    const notes = "\n\n[^a]: first[^b]\n[^b]: second[^a]";
+    expect(renderMarkdown("plain" + notes, safeOptions).bodyHtml).not.toContain("<section");
+    const html = renderMarkdown("本文[^a]" + notes, safeOptions).bodyHtml;
+    expect(html.match(/<li id=/gu)).toHaveLength(2);
+    expect(html).toContain("second");
+  });
+
   it("does not convert references inside code spans", () => {
     const html = renderMarkdown("`[^1]`\n\n[^1]: note\n", safeOptions).bodyHtml;
     expect(html).toContain("<code>[^1]</code>");
