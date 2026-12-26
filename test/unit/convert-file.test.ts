@@ -1,7 +1,9 @@
 import { access, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { Md2HtmlError } from "../../src/core/conversion/errors.js";
+import * as indexPage from "../../src/core/io/index-page.js";
 import { convertMarkdownFile } from "../../src/core/io/convert-file.js";
 import { temporaryDirectory } from "../helpers/temporary-directory.js";
 
@@ -91,6 +93,39 @@ describe("convertMarkdownFile", () => {
     });
 
     await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("does not replace the article when index.html is a directory", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, "article.md");
+    const output = join(directory, "article.html");
+    await writeFile(input, "# New");
+    await writeFile(output, "original");
+    await mkdir(join(directory, "index.html"));
+    await expect(convertMarkdownFile(input, { index: true, force: true })).rejects.toMatchObject({
+      code: "FILE_WRITE_FAILED", message: expect.stringContaining("index.html")
+    });
+    expect(await readFile(output, "utf8")).toBe("original");
+  });
+
+  it("reports an already written article if the subsequent index update fails", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, "article.md");
+    await writeFile(input, "# New");
+    const cause = new Error("readdir failed");
+    const failure = new Md2HtmlError("INDEX_GENERATION_FAILED", "Cannot read folder", cause);
+    const write = vi.spyOn(indexPage, "writeIndex").mockRejectedValueOnce(failure).mockRejectedValueOnce(cause);
+    try {
+      await expect(convertMarkdownFile(input, { index: true })).rejects.toMatchObject({
+        code: failure.code, cause, message: expect.stringMatching(/article\.html.*Cannot read folder/)
+      });
+      expect(await readFile(join(directory, "article.html"), "utf8")).toContain("<title>New</title>");
+      await expect(convertMarkdownFile(input, { index: true, force: true })).rejects.toMatchObject({
+        code: "INDEX_GENERATION_FAILED", cause, message: expect.stringContaining("article.html")
+      });
+    } finally {
+      write.mockRestore();
+    }
   });
 
   it("protects a Markdown symlink pointing to the index", async () => {

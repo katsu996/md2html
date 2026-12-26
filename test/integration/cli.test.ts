@@ -160,6 +160,20 @@ describe("CLI execution", () => {
     expect(usage.stderr()).toContain("hint: Run 'md2html --help'");
   });
 
+  it("reports invalid input and CSS parents as read failures for file output", async () => {
+    const directory = await temporaryDirectory();
+    await writeFile(join(directory, "input.md"), "# Test");
+    for (const [args, message] of [
+      [["input.md/missing.md"], "Cannot read input file: input.md/missing.md"],
+      [["input.md", "--css", "input.md/theme.css"], "Cannot read CSS file: input.md/theme.css"]
+    ] as const) {
+      const result = memoryIo();
+      expect(await runCliWithConfig([...args, "--no-config", "-o", "out.html"], result.io, directory)).toBe(1);
+      expect(result.stderr()).toContain(message);
+      expect(await readdir(directory)).toEqual(["input.md"]);
+    }
+  });
+
   it("keeps an existing force target intact and cleans only its own temporary file on replacement failure", async () => {
     const directory = await temporaryDirectory();
     const output = join(directory, "output.html");

@@ -1,7 +1,6 @@
 import { resolve } from "node:path";
 
-import { defaultOutputPath, fromDirectory, prepareOutput } from "../utils/paths.js";
-import { Md2HtmlError } from "../core/conversion/errors.js";
+import { defaultOutputPath, fromDirectory, prepareOutput, type ProtectedInput } from "../utils/paths.js";
 import type { EffectiveCliRunArguments } from "./config.js";
 import { CliUsageError } from "./errors.js";
 
@@ -15,8 +14,7 @@ type OutputPlan =
 
 export type PathPlan = InputPlan & OutputPlan & {
   inputDisplayName: string;
-  cssPaths: string[];
-  cssDisplayNames: string[];
+  cssFiles: { path: string; displayName: string }[];
 };
 
 /** Resolves CLI paths and rejects output aliases of protected input files. */
@@ -35,8 +33,10 @@ export async function resolvePathPlan(
   const input: InputPlan = args.input === "-"
     ? { stdin: true, inputPath: undefined }
     : { stdin: false, inputPath: fromDirectory(baseDirectory, args.input) };
-  const cssPaths = args.css.map((path) => fromDirectory(args.cssBaseDirectory, path));
-  const common = { ...input, inputDisplayName: args.input, cssPaths, cssDisplayNames: args.css };
+  const cssFiles = args.css.map((displayName) => ({
+    path: fromDirectory(args.cssBaseDirectory, displayName), displayName, kind: "CSS" as const
+  }));
+  const common = { ...input, inputDisplayName: args.input, cssFiles };
   if (args.stdout) return { ...common, stdout: true };
 
   let output: string;
@@ -48,12 +48,10 @@ export async function resolvePathPlan(
     output = defaultOutputPath(input.inputPath);
   }
 
-  const protectedPaths = input.stdin ? cssPaths : [input.inputPath, ...cssPaths];
-  try {
-    const outputPath = await prepareOutput(output, args.index, protectedPaths, args.configPath);
-    return { ...common, stdout: false, outputPath, outputDisplayName: args.output ?? outputPath };
-  } catch (error) {
-    if (error instanceof Md2HtmlError && error.code === "INVALID_OPTION") throw new CliUsageError(error.message);
-    throw error;
-  }
+  const protectedInputs: ProtectedInput[] = [];
+  if (!input.stdin) protectedInputs.push({ path: input.inputPath, displayName: args.input, kind: "input" });
+  protectedInputs.push(...cssFiles);
+  if (args.configPath) protectedInputs.push({ path: args.configPath, kind: "configuration" });
+  const outputPath = await prepareOutput(output, args.index, protectedInputs);
+  return { ...common, stdout: false, outputPath, outputDisplayName: args.output ?? outputPath };
 }

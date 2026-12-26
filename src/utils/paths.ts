@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { open, realpath, stat, unlink } from "node:fs/promises";
+import { lstat, open, realpath, stat, unlink } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, sep } from "node:path";
 
 import { Md2HtmlError } from "../core/conversion/errors.js";
@@ -44,13 +44,18 @@ async function ignoresCase(directory: string): Promise<boolean> {
   }
 }
 
-/** Resolve both write destinations and reject collisions before publishing either file. */
-export async function prepareOutput(
-  output: string,
-  index: boolean,
-  inputs: readonly string[],
-  configPath?: string
-): Promise<string> {
+async function checkIndexDestination(path: string): Promise<void> {
+  // rename replaces a symlink itself, even if the link points to a directory.
+  try {
+    if ((await lstat(path)).isDirectory()) {
+      throw new Md2HtmlError("FILE_WRITE_FAILED", `Index path is a directory: ${path}`);
+    }
+  } catch (error) {
+    if (!isNodeErrorWithCode(error, "ENOENT")) throw error;
+  }
+}
+
+async function resolveDestinations(output: string, index: boolean) {
   try {
     const directory = await realpath(dirname(output));
     const name = basename(output);
@@ -64,6 +69,7 @@ export async function prepareOutput(
       if (name === INDEX_FILE_NAME || (name.toLowerCase() === INDEX_FILE_NAME && await ignoresCase(directory))) {
         throw new Md2HtmlError("INVALID_OPTION", "--output cannot be index.html when --index is enabled; the index page would overwrite the converted HTML.");
       }
+      await checkIndexDestination(indexPath);
       destinations.push(indexPath);
     }
     const identities = new Set<string>();
@@ -73,19 +79,35 @@ export async function prepareOutput(
       if (identities.has(id)) throw new Md2HtmlError("INVALID_OPTION", "Output and index must be different files.");
       identities.add(id);
     }
-    for (const path of inputs) {
-      const id = await fileIdentity(path);
-      if (id && identities.has(id)) {
-        throw new Md2HtmlError("INVALID_OPTION", "Output path must not be the input Markdown or a CSS input file.");
-      }
-    }
-    const configId = configPath && await fileIdentity(configPath);
-    if (configId && identities.has(configId)) {
-      throw new Md2HtmlError("INVALID_OPTION", "Output path must not be the active configuration file.");
-    }
-    return target;
+    return { target, identities };
   } catch (error) {
     if (error instanceof Md2HtmlError) throw error;
     throw new Md2HtmlError("FILE_WRITE_FAILED", `Cannot write output file: ${output}`, error);
   }
+}
+
+export interface ProtectedInput {
+  path: string;
+  displayName?: string;
+  kind: "input" | "CSS" | "configuration";
+}
+
+/** Resolve both write destinations and reject collisions before publishing either file. */
+export async function prepareOutput(output: string, index: boolean, inputs: readonly ProtectedInput[]): Promise<string> {
+  const { target, identities } = await resolveDestinations(output, index);
+  for (const { path, displayName, kind } of inputs) {
+    let id: string | undefined;
+    try {
+      id = await fileIdentity(path);
+    } catch (error) {
+      throw new Md2HtmlError("FILE_READ_FAILED", `Cannot read ${kind} file: ${displayName ?? path}`, error);
+    }
+    if (id && identities.has(id)) {
+      const protectedFile = kind === "configuration"
+        ? "the active configuration file"
+        : "the input Markdown or a CSS input file";
+      throw new Md2HtmlError("INVALID_OPTION", `Output path must not be ${protectedFile}.`);
+    }
+  }
+  return target;
 }

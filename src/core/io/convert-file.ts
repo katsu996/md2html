@@ -25,7 +25,7 @@ export async function convertMarkdownFile(
   } catch (error) {
     throw new Md2HtmlError("FILE_READ_FAILED", `Cannot read input file: ${inputPath}`, error);
   }
-  const target = await prepareOutput(outputPath, fileOptions.index, [inputPath]);
+  const target = await prepareOutput(outputPath, fileOptions.index, [{ path: inputPath, kind: "input" }]);
   const index = await writeConvertedFile(markdown, inputPath, target, fileOptions, outputPath);
   return { outputPath, index };
 }
@@ -49,5 +49,14 @@ export async function writeConvertedFile(
     content: renderInput(markdown, inputPath, options),
     force: options.force
   });
-  return options.index ? writeIndex(dirname(target), options, dirname(outputPath)) : undefined;
+  if (!options.index) return undefined;
+  try {
+    return await writeIndex(dirname(target), options, dirname(outputPath));
+  } catch (error) {
+    const message = `Article written to ${outputPath}, but index update failed`;
+    if (error instanceof Md2HtmlError) {
+      throw new Md2HtmlError(error.code, `${message}: ${error.message}`, error.cause);
+    }
+    throw new Md2HtmlError("INDEX_GENERATION_FAILED", message, error);
+  }
 }
