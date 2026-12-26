@@ -1,15 +1,4 @@
-/**
- * Built-in article styles derived from DESIGN.md. The stylesheet is intentionally
- * self-contained: it does not load fonts, images, scripts, or remote CSS.
- *
- * Colours are defined as CSS custom properties so the light and dark themes share
- * one selector tree. Light values live on `:root`; dark values live on both
- * `html[data-md2html-theme="dark"]` (manual) and
- * `@media (prefers-color-scheme: dark) html[data-md2html-theme="auto"]` (auto).
- */
-export const DEFAULT_CSS = `
-:root {
-  color-scheme: light;
+const LIGHT_THEME = `  color-scheme: light;
   --md2html-canvas: #f6f5f4;
   --md2html-surface: #ffffff;
   --md2html-ink: #000000;
@@ -23,11 +12,9 @@ export const DEFAULT_CSS = `
   --md2html-control-hover: #eeecea;
   --md2html-control-text: #31302e;
   --md2html-article-shadow: 0 0.175px 1.041px rgba(0, 0, 0, 0.01), 0 0.8px 2.925px rgba(0, 0, 0, 0.02), 0 2.025px 7.847px rgba(0, 0, 0, 0.027), 0 4px 18px rgba(0, 0, 0, 0.04);
-  --md2html-control-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-}
+  --md2html-control-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);`;
 
-html[data-md2html-theme="dark"] {
-  color-scheme: dark;
+const DARK_THEME = `  color-scheme: dark;
   --md2html-canvas: #171717;
   --md2html-surface: #202020;
   --md2html-ink: #f5f5f5;
@@ -41,26 +28,21 @@ html[data-md2html-theme="dark"] {
   --md2html-control-hover: #343331;
   --md2html-control-text: #f5f5f5;
   --md2html-article-shadow: 0 0.175px 1.041px rgba(0, 0, 0, 0.08), 0 0.8px 2.925px rgba(0, 0, 0, 0.12), 0 2.025px 7.847px rgba(0, 0, 0, 0.16), 0 4px 18px rgba(0, 0, 0, 0.24);
-  --md2html-control-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --md2html-control-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);`;
+
+/** Self-contained article styles derived from DESIGN.md. */
+export const DEFAULT_CSS = `
+:root {
+${LIGHT_THEME}
+}
+
+html[data-md2html-theme="dark"] {
+${DARK_THEME}
 }
 
 @media (prefers-color-scheme: dark) {
   html[data-md2html-theme="auto"] {
-    color-scheme: dark;
-    --md2html-canvas: #171717;
-    --md2html-surface: #202020;
-    --md2html-ink: #f5f5f5;
-    --md2html-text: #dedbd7;
-    --md2html-muted: #aaa6a1;
-    --md2html-border: #3b3a38;
-    --md2html-accent: #62aef0;
-    --md2html-focus: #62aef0;
-    --md2html-code-surface: #292827;
-    --md2html-control-surface: #292827;
-    --md2html-control-hover: #343331;
-    --md2html-control-text: #f5f5f5;
-    --md2html-article-shadow: 0 0.175px 1.041px rgba(0, 0, 0, 0.08), 0 0.8px 2.925px rgba(0, 0, 0, 0.12), 0 2.025px 7.847px rgba(0, 0, 0, 0.16), 0 4px 18px rgba(0, 0, 0, 0.24);
-    --md2html-control-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  ${DARK_THEME.replaceAll("\n", "\n  ")}
   }
 }
 
@@ -435,21 +417,7 @@ body {
 
 @media print {
   html[data-md2html-theme] {
-    color-scheme: light;
-    --md2html-canvas: #f6f5f4;
-    --md2html-surface: #ffffff;
-    --md2html-ink: #000000;
-    --md2html-text: #31302e;
-    --md2html-muted: #615d59;
-    --md2html-border: #e6e6e6;
-    --md2html-accent: #0075de;
-    --md2html-focus: #0075de;
-    --md2html-code-surface: #f6f5f4;
-    --md2html-control-surface: #ffffff;
-    --md2html-control-hover: #eeecea;
-    --md2html-control-text: #31302e;
-    --md2html-article-shadow: 0 0.175px 1.041px rgba(0, 0, 0, 0.01), 0 0.8px 2.925px rgba(0, 0, 0, 0.02), 0 2.025px 7.847px rgba(0, 0, 0, 0.027), 0 4px 18px rgba(0, 0, 0, 0.04);
-    --md2html-control-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  ${LIGHT_THEME.replaceAll("\n", "\n  ")}
   }
 
   html,
