@@ -1,8 +1,9 @@
-import { marked } from "marked";
+import { marked, Marked } from "marked";
 import { describe, expect, it } from "vitest";
 
 import { convertMdToHtml } from "../../src/index.js";
-import { parseCodeInfo, plainTextFromTokens, renderMarkdown } from "../../src/core/markdown-renderer.js";
+import { parseCodeInfo, plainTextFromTokens, renderMarkdown } from "../../src/core/markdown/renderer.js";
+import { MarkdownTokenizer } from "../../src/core/markdown/tokenizer.js";
 import { isAllowedImageUrl, isAllowedLinkUrl } from "../../src/utils/url.js";
 
 const safeOptions = { rawHtml: "escape" as const, gfm: true, breaks: false };
@@ -55,6 +56,12 @@ const answer = 42;
     expect(renderMarkdown("one\ntwo", { ...safeOptions, breaks: true }).bodyHtml).toContain("one<br>two");
     expect(renderMarkdown("~~gone~~", { ...safeOptions, gfm: false }).bodyHtml).toContain("~~gone~~");
     expect(renderMarkdown("one\ntwo", { ...safeOptions, gfm: false, breaks: true }).bodyHtml).toContain("one<br>two");
+  });
+
+  it("tokenizes non-GFM soft breaks without the decoration extension", () => {
+    const parser = new Marked({ gfm: false, breaks: true });
+    parser.setOptions({ tokenizer: new MarkdownTokenizer() });
+    expect(parser.parse("one \ntwo\n~~three~~")).toBe("<p>one<br>two<br>~~three~~</p>\n");
   });
 
   it("handles long runs of soft breaks without enabling GFM or losing inline markup", () => {
@@ -111,6 +118,15 @@ const answer = 42;
     expect(renderMarkdown(markdown, { ...safeOptions, rawHtml: "allow" }).bodyHtml).toContain(
       '<span onclick="run()">inside</span>'
     );
+  });
+
+  it("uses visible heading and alt text only when raw HTML is allowed", () => {
+    const source = '# **<em>題名</em>**<br>補足\n\n[移動](#題名-補足) ![<b>図</b>](a.png)';
+    const allowed = renderMarkdown(source, { ...safeOptions, rawHtml: "allow" });
+    expect(allowed.titleCandidate).toBe("題名 補足");
+    expect(allowed.bodyHtml).toContain('<h1 id="題名-補足"><strong><em>題名</em></strong><br>補足</h1>');
+    expect(allowed.bodyHtml).toContain('alt="図"');
+    expect(renderMarkdown(source, safeOptions).titleCandidate).toBe("<em>題名</em><br>補足");
   });
 
   it("uses an independent Marked instance", () => {

@@ -57,7 +57,7 @@ ESM/CJSと型定義の解決を最優先してください。可能な範囲で�
 
 ### R-03 HTML変換と決定性
 
-実装: [`src/core/html-document.ts`](../src/core/html-document.ts)（文書モデル）、[`src/core/html-template.ts`](../src/core/html-template.ts)（文書組立）、[`src/core/markdown-renderer.ts`](../src/core/markdown-renderer.ts)（レンダリング）、変換核は[`src/core/conversion/convert.ts`](../src/core/conversion/convert.ts)。
+実装: [`src/core/html-document.ts`](../src/core/html-document.ts)（文書モデル）、[`src/core/html-template.ts`](../src/core/html-template.ts)（文書組立）、[`src/core/markdown/renderer.ts`](../src/core/markdown/renderer.ts)（レンダリング）、変換核は[`src/core/conversion/convert.ts`](../src/core/conversion/convert.ts)。
 
 - Markdown token化を同一変換で重複していないか。
 - title優先順位とプレーンテキスト化が正しいか。

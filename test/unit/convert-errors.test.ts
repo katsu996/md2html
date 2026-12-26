@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const mockedRenderer = vi.hoisted(() => ({ renderMarkdown: vi.fn() }));
 
-vi.mock("../../src/core/markdown-renderer.js", () => mockedRenderer);
+vi.mock("../../src/core/markdown/renderer.js", () => mockedRenderer);
 
 import { convertMdToHtml } from "../../src/core/conversion/convert.js";
 import * as template from "../../src/core/html-template.js";

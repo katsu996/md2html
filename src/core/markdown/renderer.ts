@@ -1,12 +1,13 @@
 import { decodeHTMLStrict } from "entities/decode";
-import { Lexer, Marked, Renderer, Tokenizer, type Links, type Token, type Tokens } from "marked";
+import { Marked, Renderer, type Token, type Tokens } from "marked";
 
+import { MarkdownTokenizer } from "./tokenizer.js";
 import { createFootnoteExtension } from "./footnote.js";
 import { definitionListExtension } from "./definition-list.js";
 import { inlineDecorationExtension } from "./inline-decorations.js";
-import { escapeHtmlAttribute, escapeHtmlText } from "../utils/escape.js";
-import { isAllowedImageUrl, isAllowedLinkUrl } from "../utils/url.js";
-import type { NormalizedConvertOptions } from "./types.js";
+import { escapeHtmlAttribute, escapeHtmlText } from "../../utils/escape.js";
+import { isAllowedImageUrl, isAllowedLinkUrl } from "../../utils/url.js";
+import type { NormalizedConvertOptions, RawHtmlMode } from "../types.js";
 
 /**
  * Rendered Markdown fragment.
@@ -19,34 +20,11 @@ export interface MarkdownRenderResult {
   titleCandidate: string | undefined;
 }
 
-class MarkdownTokenizer extends Tokenizer {
-  // Marked resets inLink after an image, even when still inside an outer link.
-  override link(src: string) {
-    const { inLink } = this.lexer.state;
-    const token = super.link(src);
-    this.lexer.state.inLink = inLink;
-    return token;
-  }
-
-  override reflink(src: string, links: Links) {
-    const { inLink } = this.lexer.state;
-    const token = super.reflink(src, links);
-    this.lexer.state.inLink = inLink;
-    return token;
-  }
-
-  override br(src: string): Tokens.Br | undefined {
-    if (!this.options.breaks || this.options.gfm) return super.br(src);
-    const match = Lexer.rules.inline.breaks.br.exec(src);
-    return match ? { type: "br", raw: match[0] } : undefined;
-  }
-}
-
-function createHeadingIdGenerator() {
+function createHeadingIdGenerator(rawHtml: RawHtmlMode) {
   const headingIds = new Set<string>();
   const nextSuffix = new Map<string, number>();
   return (tokens: Token[]) => {
-    const text = plainTextFromTokens(tokens).trim().replace(/\s+/gu, "-") || "heading";
+    const text = plainTextFromTokens(tokens, rawHtml).trim().replace(/\s+/gu, "-") || "heading";
     const base = /^(?:md2html-|fn(?:ref)?-\d)/u.test(text) ? `heading-${text}` : text;
     let id = base;
     let suffix = nextSuffix.get(base) ?? 2;
@@ -61,11 +39,11 @@ function titleAttribute(title: string | null | undefined): string {
   return title == null ? "" : ` title="${escapeHtmlAttribute(decodeHTMLStrict(title))}"`;
 }
 
-function createRenderer(rawHtml: NormalizedConvertOptions["rawHtml"]): Renderer {
+function createRenderer(rawHtml: RawHtmlMode): Renderer {
   const renderer = new Renderer();
   const defaultTable = renderer.table;
   const defaultCode = renderer.code;
-  const headingId = createHeadingIdGenerator();
+  const headingId = createHeadingIdGenerator(rawHtml);
   renderer.heading = function ({ depth, tokens }: Tokens.Heading): string {
     return `<h${depth} id="${escapeHtmlAttribute(headingId(tokens))}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
   };
@@ -82,7 +60,7 @@ function createRenderer(rawHtml: NormalizedConvertOptions["rawHtml"]): Renderer 
 
   renderer.image = ({ href, title, tokens }: Tokens.Image): string => {
     const url = decodeHTMLStrict(href);
-    const alt = plainTextFromTokens(tokens);
+    const alt = plainTextFromTokens(tokens, rawHtml);
     if (!isAllowedImageUrl(url)) return escapeHtmlText(alt);
     return `<img src="${escapeHtmlAttribute(url)}" alt="${escapeHtmlAttribute(alt)}"${titleAttribute(title)}>`;
   };
@@ -109,10 +87,10 @@ function createRenderer(rawHtml: NormalizedConvertOptions["rawHtml"]): Renderer 
   return renderer;
 }
 
-function extractTitleCandidate(tokens: Token[]): string | undefined {
+function extractTitleCandidate(tokens: Token[], rawHtml: RawHtmlMode): string | undefined {
   for (const token of tokens) {
     if (token.type !== "heading" || token.depth !== 1 || !token.tokens || /^[*_~]+$/u.test(token.text)) continue;
-    const title = plainTextFromTokens(token.tokens).trim();
+    const title = plainTextFromTokens(token.tokens, rawHtml).trim();
     if (title) return title;
   }
 }
@@ -133,7 +111,7 @@ export function renderMarkdown(
   parser.setOptions({ tokenizer: new MarkdownTokenizer() });
   const tokens = parser.lexer(markdown);
   footnote.finalizeTokens(tokens);
-  const titleCandidate = extractTitleCandidate(tokens);
+  const titleCandidate = extractTitleCandidate(tokens, options.rawHtml);
 
   return {
     bodyHtml: parser.parser(tokens),
@@ -155,14 +133,17 @@ export function parseCodeInfo(lang: string | undefined): { language: string; tit
 }
 
 /** @internal Converts Marked inline tokens into a title candidate's plain text. */
-export function plainTextFromTokens(tokens: readonly Token[]): string {
+export function plainTextFromTokens(tokens: readonly Token[], rawHtml: RawHtmlMode = "escape"): string {
   return tokens
     .map((token) => {
       if (token.type === "br") {
         return " ";
       }
+      if (token.type === "html" && rawHtml === "allow") {
+        return /^<br(?:\s|\/?>)/iu.test(token.raw) ? " " : "";
+      }
       if ("tokens" in token && Array.isArray(token.tokens)) {
-        return plainTextFromTokens(token.tokens);
+        return plainTextFromTokens(token.tokens, rawHtml);
       }
       if ("text" in token && typeof token.text === "string") {
         return token.type === "text" ? decodeHTMLStrict(token.text) : token.text;

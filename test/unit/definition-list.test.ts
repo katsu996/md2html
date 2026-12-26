@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { renderMarkdown } from "../../src/core/markdown-renderer.js";
+import { renderMarkdown } from "../../src/core/markdown/renderer.js";
 
 const safeOptions = { rawHtml: "escape" as const, gfm: true, breaks: false };
 
