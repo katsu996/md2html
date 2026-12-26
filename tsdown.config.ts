@@ -1,15 +1,22 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "tsdown";
+
+// Include the BSD notice with the bundled HTML character-reference decoder.
+const footer = { js: `/*! entities\n${readFileSync("node_modules/entities/LICENSE", "utf8")}*/` };
+
+const deps = { neverBundle: ["marked"], onlyBundle: ["entities"] };
 
 export default defineConfig([
   {
     entry: { index: "src/index.ts" },
+    footer,
     outDir: "dist/lib",
     platform: "node",
     format: ["esm", "cjs"],
     target: "es2022",
     fixedExtension: true,
     dts: true,
-    deps: { neverBundle: ["marked"] },
+    deps,
     sourcemap: true,
     clean: true,
     minify: false,
@@ -18,24 +25,26 @@ export default defineConfig([
   },
   {
     entry: { index: "src/browser.ts" },
+    footer,
     outDir: "dist/browser",
     platform: "browser",
     format: ["esm"],
     target: "es2022",
     fixedExtension: true,
     dts: true,
-    deps: { neverBundle: ["marked"] },
+    deps,
     sourcemap: true
   },
   {
     entry: { md2html: "src/cli.ts" },
+    footer,
     outDir: "dist/bin",
     platform: "node",
     format: ["esm"],
     target: "node22",
     fixedExtension: false,
     dts: false,
-    deps: { neverBundle: ["marked"] },
+    deps,
     sourcemap: true,
     clean: false,
     minify: false

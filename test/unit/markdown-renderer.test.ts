@@ -57,6 +57,33 @@ const answer = 42;
     expect(renderMarkdown("one\ntwo", { ...safeOptions, gfm: false, breaks: true }).bodyHtml).toContain("one<br>two");
   });
 
+  it("handles long runs of soft breaks without enabling GFM or losing inline markup", () => {
+    const options = { ...safeOptions, gfm: false, breaks: true };
+    const text = "A line of text.\n".repeat(4000) + "**bold** \n==next==\n~~literal~~";
+    expect(renderMarkdown(text, options).bodyHtml).toBe(
+      `<p>${"A line of text.<br>".repeat(4000)}<strong>bold</strong><br><mark>next</mark><br>~~literal~~</p>\n`
+    );
+    expect(renderMarkdown("a  \nb\\\nc\n`x\ny`", options).bodyHtml).toBe("<p>a<br>b<br>c<br><code>x y</code></p>\n");
+  });
+
+  it("decodes Markdown character references once, except in literal code and escaped text", () => {
+    const html = convertMdToHtml("# A &amp; B\n\n[移動](#A-&-B)", { defaultCss: false }).toString();
+    expect(html).toContain("<title>A &amp; B</title>");
+    expect(html).toContain('<h1 id="A-&amp;-B">A &amp; B</h1>');
+    expect(html).toContain('href="#A-&amp;-B"');
+    const result = renderMarkdown("# &copy; &#65; &#x42; `&amp;` \\&amp; &amp;amp;", safeOptions);
+    expect(result.titleCandidate).toBe("© A B &amp; &amp; &amp;");
+    expect(renderMarkdown("# A &amp; B\n## A & B", safeOptions).bodyHtml).toContain('id="A-&amp;-B-2"');
+  });
+
+  it("validates and escapes the same decoded link and image destinations", () => {
+    const html = renderMarkdown('[go](?a=1&amp;b=2 "&quot;title&quot;") ![A &amp; B](pic?a=1&amp;b=2 "A &amp; B")', safeOptions).bodyHtml;
+    expect(html).toContain('<a href="?a=1&amp;b=2" title="&quot;title&quot;">go</a>');
+    expect(html).toContain('<img src="pic?a=1&amp;b=2" alt="A &amp; B" title="A &amp; B">');
+    expect(renderMarkdown('[x](javascript&colon;bad) ![A &amp; B](data&#58;bad)', safeOptions).bodyHtml)
+      .toBe("<p>x A &amp; B</p>\n");
+  });
+
   it("derives a first non-empty H1 candidate from inline tokens", () => {
     expect(renderMarkdown("No title", safeOptions).titleCandidate).toBeUndefined();
     expect(renderMarkdown("# **First** `title`\n# Second", safeOptions).titleCandidate).toBe("First title");

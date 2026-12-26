@@ -94,6 +94,13 @@ describe("Footnotes", () => {
     expect(html).toContain("second");
   });
 
+  it("keeps references inside links literal without numbering them", () => {
+    const html = renderMarkdown("[前[^a]後](./doc) 本文[^b]\n\n[^a]: unused\n[^b]: used", safeOptions).bodyHtml;
+    expect(html).toContain('<a href="./doc">前[^a]後</a>');
+    expect(html).not.toContain("unused");
+    expect(html).toContain('id="fnref-1"');
+  });
+
   it("does not convert references inside code spans", () => {
     const html = renderMarkdown("`[^1]`\n\n[^1]: note\n", safeOptions).bodyHtml;
     expect(html).toContain("<code>[^1]</code>");

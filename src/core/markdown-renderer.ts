@@ -1,4 +1,5 @@
-import { Lexer, Marked, Tokenizer, type Token, type Tokens } from "marked";
+import { decodeHTMLStrict } from "entities/decode";
+import { Lexer, Marked, Renderer, Tokenizer, type Token, type Tokens } from "marked";
 
 import { createFootnoteExtension } from "./footnote.js";
 import { definitionListExtension } from "./definition-list.js";
@@ -24,29 +25,12 @@ class SoftBreakTokenizer extends Tokenizer {
     const match = Lexer.rules.inline.breaks.br.exec(src);
     return match ? { type: "br", raw: match[0] } : undefined;
   }
-
-  override inlineText(src: string): Tokens.Text | undefined {
-    const token = super.inlineText(src);
-    if (token) {
-      const end = token.raw.indexOf("\n");
-      if (end > 0) token.raw = token.text = token.raw.slice(0, end).trimEnd() || token.raw.slice(0, end);
-    }
-    return token;
-  }
 }
 
-/** Renders one token stream and derives its first level-one heading title. */
-export function renderMarkdown(
-  markdown: string,
-  options: Pick<NormalizedConvertOptions, "rawHtml" | "gfm" | "breaks">
-): MarkdownRenderResult {
-  const rendererHost = new Marked<string, string>();
-  const renderer = new rendererHost.Renderer();
-  const defaultTable = renderer.table;
-  const defaultCode = renderer.code;
+function createHeadingIdGenerator() {
   const headingIds = new Set<string>();
   const nextSuffix = new Map<string, number>();
-  renderer.heading = function ({ depth, tokens }: Tokens.Heading): string {
+  return (tokens: Token[]) => {
     const text = plainTextFromTokens(tokens).trim().replace(/\s+/gu, "-") || "heading";
     const base = /^(?:md2html-|fn(?:ref)?-\d)/u.test(text) ? `heading-${text}` : text;
     let id = base;
@@ -54,29 +38,38 @@ export function renderMarkdown(
     while (headingIds.has(id)) id = `${base}-${suffix++}`;
     nextSuffix.set(base, suffix);
     headingIds.add(id);
-    return `<h${depth} id="${escapeHtmlAttribute(id)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+    return id;
+  };
+}
+
+function titleAttribute(title: string | null | undefined): string {
+  return title == null ? "" : ` title="${escapeHtmlAttribute(decodeHTMLStrict(title))}"`;
+}
+
+function createRenderer(rawHtml: NormalizedConvertOptions["rawHtml"]): Renderer {
+  const renderer = new Renderer();
+  const defaultTable = renderer.table;
+  const defaultCode = renderer.code;
+  const headingId = createHeadingIdGenerator();
+  renderer.heading = function ({ depth, tokens }: Tokens.Heading): string {
+    return `<h${depth} id="${escapeHtmlAttribute(headingId(tokens))}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
   };
 
   renderer.html = ({ text }: Tokens.HTML | Tokens.Tag): string =>
-    options.rawHtml === "allow" ? text : escapeHtmlText(text);
+    rawHtml === "allow" ? text : escapeHtmlText(text);
 
   renderer.link = function ({ href, title, tokens }: Tokens.Link): string {
     const content = this.parser.parseInline(tokens);
-    if (!isAllowedLinkUrl(href)) {
-      return content;
-    }
-    const titleAttribute = title === null || title === undefined
-      ? ""
-      : ` title="${escapeHtmlAttribute(title)}"`;
-    return `<a href="${escapeHtmlAttribute(href)}"${titleAttribute}>${content}</a>`;
+    const url = decodeHTMLStrict(href);
+    if (!isAllowedLinkUrl(url)) return content;
+    return `<a href="${escapeHtmlAttribute(url)}"${titleAttribute(title)}>${content}</a>`;
   };
 
-  renderer.image = ({ href, title, text }: Tokens.Image): string => {
-    if (!isAllowedImageUrl(href)) {
-      return escapeHtmlText(text);
-    }
-    const titleAttribute = title === null ? "" : ` title="${escapeHtmlAttribute(title)}"`;
-    return `<img src="${escapeHtmlAttribute(href)}" alt="${escapeHtmlAttribute(text)}"${titleAttribute}>`;
+  renderer.image = ({ href, title, tokens }: Tokens.Image): string => {
+    const url = decodeHTMLStrict(href);
+    const alt = plainTextFromTokens(tokens);
+    if (!isAllowedImageUrl(url)) return escapeHtmlText(alt);
+    return `<img src="${escapeHtmlAttribute(url)}" alt="${escapeHtmlAttribute(alt)}"${titleAttribute(title)}>`;
   };
 
   renderer.table = function (token: Tokens.Table): string {
@@ -98,22 +91,34 @@ export function renderMarkdown(
   renderer.checkbox = ({ checked }: Tokens.Checkbox): string =>
     `<input ${checked ? "checked " : ""}disabled type="checkbox">`;
 
+  return renderer;
+}
+
+function extractTitleCandidate(tokens: Token[]): string | undefined {
+  for (const token of tokens) {
+    if (token.type !== "heading" || token.depth !== 1 || !token.tokens || /^[*_~]+$/u.test(token.text)) continue;
+    const title = plainTextFromTokens(token.tokens).trim();
+    if (title) return title;
+  }
+}
+
+/** Renders one token stream and derives its first level-one heading title. */
+export function renderMarkdown(
+  markdown: string,
+  options: Pick<NormalizedConvertOptions, "rawHtml" | "gfm" | "breaks">
+): MarkdownRenderResult {
   const footnote = createFootnoteExtension();
   const parser = new Marked<string, string>({
     async: false,
     gfm: options.gfm,
     breaks: options.breaks,
-    renderer,
+    renderer: createRenderer(options.rawHtml),
     extensions: [...footnote.extensions, definitionListExtension, inlineDecorationExtension]
   });
   if (options.breaks && !options.gfm) parser.setOptions({ tokenizer: new SoftBreakTokenizer() });
   const tokens = parser.lexer(markdown);
   footnote.finalizeTokens(tokens);
-  const titleCandidate = tokens
-    .filter((token): token is Tokens.Heading => token.type === "heading" && token.depth === 1)
-    .filter((heading) => !/^[*_~]+$/u.test(heading.text))
-    .map((heading) => plainTextFromTokens(heading.tokens).trim())
-    .find((candidate) => candidate.length > 0);
+  const titleCandidate = extractTitleCandidate(tokens);
 
   return {
     bodyHtml: parser.parser(tokens),
@@ -145,7 +150,7 @@ export function plainTextFromTokens(tokens: readonly Token[]): string {
         return plainTextFromTokens(token.tokens);
       }
       if ("text" in token && typeof token.text === "string") {
-        return token.text;
+        return token.type === "text" ? decodeHTMLStrict(token.text) : token.text;
       }
       return "";
     })
