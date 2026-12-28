@@ -14,6 +14,7 @@
 - 記事名が`index.html`と大小文字だけ異なる場合は、未作成でも同じフォルダ内で排他的に作成した一時ファイルで大小文字の区別を判定し、一時ファイルを削除する。大小文字が区別される環境では別ファイルとして扱う。
 - `index.html` が実ディレクトリなら記事の書き込み前に `FILE_WRITE_FAILED` とする。記事の保存後に目次更新が失敗した場合は、保存済み記事のパスをエラーに明記し、既存のエラーコードと原因を維持する。記事はロールバックしない。
 - 記事の書き込みと目次更新は`src/core/io/convert-file.ts`の`writeConvertedFile()`に集約する。オプションを最初の非同期処理前に正規化し、記事と目次で同じCSS・言語設定を使う。目次の書き込みは`generateIndex()`と共通の`writeIndex()`が解決済みディレクトリに対して行う。`generateIndex()`単独でも親ディレクトリを確定してから収集・書き込みを行う。`..`を含むフォルダでは、誤ったパスへの正規化を避けるため`indexPath`に実際の絶対パスを返す。既存目次がシンボリックリンクの場合はリンク自体を置換し、参照先の記事は一覧に残す。
+- CLIの事前検証とは別に、`writeConvertedFile()` は読み込み・変換後に両出力先を再検証する。`writeIndex()` は同じライブラリインスタンス内で解決済みフォルダごとに収集から保存までを直列化し、先行更新の失敗後も次の更新を実行する。記事変換から呼ばれた場合は目次書き込み前にも入力との衝突を検証する。プロセス間の排他や最終検証後の外部変更までは保証しない。
 
 ## 1. モジュール構成
 
@@ -25,7 +26,7 @@ src/
     index-template.ts    目次HTML生成
     conversion/convert.ts  convertMarkdown() に backLink フラグを追加
     html-template.ts     (修正) backLink による「目次へ戻る」nav 出力
-    html-document.ts     (修正) fromRenderedMarkdown() に backLink を透過
+    html-document.ts     (修正) fromDocumentState() に backLink を透過
     types.ts             (修正) Md2HtmlErrorCode 拡張、IndexPage* 型定義
   utils/
     atomic-write.ts      (新規) writeFileAtomically() を cli/run.ts から移動
@@ -119,7 +120,7 @@ export async function convertMarkdownFile(
 
 | コード | 発生条件 | `cause` |
 | --- | --- | --- |
-| `FILE_READ_FAILED` | 入力Markdown・目次対象HTMLのstatに失敗（ENOENT等） | Node.jsのエラー |
+| `FILE_READ_FAILED` | 入力Markdownの読み込みや保護対象ファイルの照合に失敗 | Node.jsのエラー |
 | `FILE_WRITE_FAILED` | 出力HTML・目次ファイルの書き込みに失敗 | Node.jsのエラー |
 | `INDEX_GENERATION_FAILED` | 目次収集（readdir等）に失敗 | Node.jsのエラー |
 
@@ -136,7 +137,7 @@ export async function convertMarkdownFile(
 ### 2.5 `convertMarkdownFile()` の振る舞い
 
 1. `inputPath` が非空文字列でなければ `INVALID_ARGUMENT`。読み込み失敗は `FILE_READ_FAILED`。
-2. `normalizeMarkdown` → `renderMarkdown` → `HtmlDocument.fromRenderedMarkdown()` を直接呼ぶ（`index: true` のとき `backLink` を渡す）。`convertMdToHtml()` の純粋性は維持する。
+2. `normalizeMarkdown` → `renderMarkdown` → `HtmlDocument.fromDocumentState()` を直接呼ぶ（`index: true` のとき `backLink` を渡す）。`convertMdToHtml()` の純粋性は維持する。
 3. 出力パス: `options.output`。省略時は既存CLIと同一の規則（`defaultOutputPath()`: 拡張子を `.html` に置換、拡張子なしなら付与）を `src/cli/paths.ts` から `src/core/convert-file.ts` 側へ移動せず共用化する（`paths.ts` から export し `convert-file.ts` が import）。
 4. `writeFileAtomically(output, html, force)`。既存ファイルが存在し `force: false` なら `FILE_WRITE_FAILED`（メッセージは既存CLIの「already exists; use --force」と同趣旨）。
 5. 書き込み成功後かつ `index: true` のときのみ、`generateIndex(dirname(output), { siteTitle, lang, defaultCss, customCss })` を実行する。変換・書き込みが失敗した時点で例外のため目次は更新されない（FR-02）。
@@ -203,8 +204,8 @@ export async function convertMarkdownFile(
 - タイトル・見出し: `siteTitle ?? "目次"`。`<title>` と `<h1>` の両方に用いる。
 - `defaultCss` が有効な場合は既存のテーマ切替ボタン・カラースキーム契約がそのまま適用される（テーマ機能の「既定CSSが有効な場合だけ出力」規則に従う）。
 - 追記する既定CSSは最小の4セレクタのみ（DEFAULT_CSS の末尾、`@media print` より前）:
-  - `.md2html-index-back` — article先頭の戻るリンクの余白
-  - `.md2html-index` — リストの行間・`list-style` 調整
+  - `.md2html-index-back` — article直前の戻るリンクの余白。リンク色・フォーカス・印刷用の規則は記事と共有する
+  - `.md2html .md2html-index` — 記事の標準リストより優先して左余白を指定
   - `.md2html-index time` — ブロック表示・`--md2html-muted` 色
   - `.md2html-index-empty` — 空フォルダ表示の余白
 - `defaultCss: false` の場合は追記CSS・テーマDOMを出力しない（既存契約どおり。リンク・リストは素のHTMLとして機能する）。
@@ -218,7 +219,7 @@ export async function convertMarkdownFile(
 <article class="md2html">
 ```
 
-- 実装: 文書モデルとテンプレートで共有する `DocumentState` の `backLink: boolean` を参照し、`buildHtmlDocument()` が `true` のとき上記navを先頭body部品として出力する。`HtmlDocument.fromRenderedMarkdown()` に初期状態オブジェクトの `backLink` として渡し、内部ユースケース `convertMarkdown()` に第4引数 `backLink?: boolean` を追加する。公開ビルダーメソッドには公開しない（`convertMdToHtml()` の出力は変更されない）。
+- 実装: 文書モデルとテンプレートで共有する `DocumentState` の `backLink: boolean` を参照し、`buildHtmlDocument()` が `true` のとき上記navを先頭body部品として出力する。`HtmlDocument.fromDocumentState()` に初期状態オブジェクトの `backLink` として渡し、内部ユースケース `convertMarkdown()` に第4引数 `backLink?: boolean` を追加する。公開ビルダーメソッドには公開しない（`convertMdToHtml()` の出力は変更されない）。
 - `href` は常に `index.html`（同一フォルダ相対）。文言は「目次へ戻る」固定（FR-10）。
 - 注入対象は当該実行で書き込む出力HTMLのみ。既存HTMLの再書き込み・一括置換は行わない（FR-11）。`--index` なしでは `backLink` は渡らず現行出力と1バイトも変わらない。
 
@@ -241,10 +242,10 @@ export async function convertMarkdownFile(
 
 ### 7.2 `runCli()` への組み込み
 
-1. パース後、`--stdout` と `--index` の同時指定は `CliUsageError`（exit 2）: `--index cannot be used with --stdout.`（目次生成先フォルダが確定しないため）。
-2. `plan.outputPath === undefined`（stdin入力かつ`--output`なし）のまま `--index` の場合は既存の「output could not be determined」使用エラーが先に発火する。追加チェック不要。
+1. 引数解析時に、`--stdout` と `--index` の同時指定は `CliUsageError`（exit 2）: `--index cannot be used with --stdout.`（目次生成先フォルダが確定しないため）。
+2. stdin入力で `--output` も `--stdout` もない場合は、設定ファイルを読む前に使用エラーとする。
 3. 変換: `convertMarkdown(markdown, options, fallbackTitle, effective.index)` — 第4引数で戻るリンクを注入。
-4. `writeFileAtomically()` 成功後、`effective.index === true` なら `generateIndex(dirname(plan.outputPath), { siteTitle: effective.siteTitle, lang: effective.lang, defaultCss: effective.defaultCss, customCss })` を実行する。CSSは既存の読み込み済み文字列を使い再読込しない。
+4. `writeConvertedFile()` は記事を書き込んだ後、`effective.index === true` なら `writeIndex()` に解決済み出力フォルダ・正規化済みオプション・表示用フォルダ・保護対象を渡す。CSSは読み込み済み文字列を使い再読込しない。
 5. 目次生成の失敗は `Md2HtmlError` として既存catchへ流れ exit 1（FR-02: 変換失敗時は目次に到達しない）。
 6. 成功時の標準出力は現行どおり無言。
 
