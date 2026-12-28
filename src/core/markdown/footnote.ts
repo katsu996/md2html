@@ -6,7 +6,7 @@ interface FootnoteDefinition {
   refs: number;
 }
 
-const DEFINITION_PATTERN = /^\[\^([^\]\s]+)\]:[ \t]*([^\n]*)(?:\n|$)/u;
+const DEFINITION_PATTERN = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]*([^\n]*)(?:\n|$)/u;
 const CONTINUATION = /^(\n*)(?: {4}|\t)([^\n]*)(?:\n|$)/u;
 export const FOOTNOTE_REFERENCE = /^\[\^([^\]\s]+)\]/u;
 
@@ -33,7 +33,7 @@ export function createFootnoteExtension() {
       if (!definitions.has(label)) {
         const definition: FootnoteDefinition = { content: [], refs: 0 };
         definitions.set(label, definition);
-        definition.content = this.lexer.blockTokens(body.trim());
+        definition.content = this.lexer.blockTokens(body);
       }
       return { type: "footnoteDefinition", raw: src.slice(0, length) };
     },

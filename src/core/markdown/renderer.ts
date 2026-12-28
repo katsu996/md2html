@@ -83,7 +83,7 @@ export function renderMarkdown(
     renderer: createRenderer(options.rawHtml),
     extensions: [...footnote.extensions, definitionListExtension, inlineDecorationExtension]
   });
-  parser.setOptions({ tokenizer: new MarkdownTokenizer() });
+  parser.setOptions({ tokenizer: new MarkdownTokenizer(options.rawHtml) });
   const tokens = parser.lexer(markdown);
   footnote.finalizeTokens(tokens);
   const titleCandidate = extractTitleCandidate(tokens, options.rawHtml);

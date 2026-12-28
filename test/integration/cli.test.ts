@@ -210,6 +210,39 @@ describe("CLI index generation", () => {
     await expect(access(join(directory, "out.html"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  it.each(["out.html", "index.html"])("protects CSS redirected to %s while waiting for stdin", async (name) => {
+    const directory = await temporaryDirectory();
+    const css = join(directory, "theme.css");
+    const target = join(directory, name);
+    await writeFile(css, "p {}");
+    await writeFile(target, "p { color: red; }");
+    async function* input() {
+      await rm(css);
+      await symlink(target, css);
+      yield "# Article";
+    }
+    const result = memoryIo();
+    const args = ["-", "--no-config", "--css", "theme.css", "-o", "out.html", "--index", "--force"];
+    expect(await runCliWithConfig(args, { ...result.io, stdin: input() }, directory)).toBe(2);
+    expect(result.stderr()).toContain("CSS input file");
+    expect(await readFile(css, "utf8")).toBe("p { color: red; }");
+    expect(await readdir(directory)).toHaveLength(2);
+  });
+
+  it("keeps the article if index.html becomes a directory while waiting for stdin", async () => {
+    const directory = await temporaryDirectory();
+    const article = join(directory, "out.html");
+    await writeFile(article, "original");
+    async function* input() {
+      await mkdir(join(directory, "index.html"));
+      yield "# New";
+    }
+    const result = memoryIo();
+    const args = ["-", "--no-config", "-o", "out.html", "--index", "--force"];
+    expect(await runCliWithConfig(args, { ...result.io, stdin: input() }, directory)).toBe(1);
+    expect(await readFile(article, "utf8")).toBe("original");
+  });
+
   it("resolves relative symlink/.. output paths before writing stdin and its index", async () => {
     const directory = await temporaryDirectory();
     const real = join(directory, "real");

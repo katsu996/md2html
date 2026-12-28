@@ -1,8 +1,24 @@
 import { Lexer, Tokenizer, type Links, type Tokens } from "marked";
 
+import type { RawHtmlMode } from "../types.js";
 import { inlineTextPrefix } from "./inline-decorations.js";
 
 export class MarkdownTokenizer extends Tokenizer {
+  constructor(private readonly rawHtml: RawHtmlMode = "escape") {
+    super();
+  }
+
+  // Literal tags must not change how Marked escapes text or recognizes links.
+  override tag(src: string) {
+    const { inLink, inRawBlock } = this.lexer.state;
+    const token = super.tag(src);
+    if (token && this.rawHtml === "escape") {
+      this.lexer.state.inLink = inLink;
+      this.lexer.state.inRawBlock = inRawBlock;
+    }
+    return token;
+  }
+
   // Marked resets inLink after an image, even when still inside an outer link.
   override link(src: string) {
     const { inLink } = this.lexer.state;

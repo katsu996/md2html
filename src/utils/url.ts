@@ -32,7 +32,8 @@ function decodePercentEncoded(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
-    return value;
+    // A stray % or invalid UTF-8 elsewhere must not hide an encoded scheme.
+    return value.replace(/(?:%[0-9a-f]{2})+/giu, (bytes) => new URLSearchParams(`v=${bytes}`).get("v")!);
   }
 }
 
