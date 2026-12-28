@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Rolldown } from "tsdown";
 import manifest from "../package.json" with { type: "json" };
 
-// A separate package scope prevents Node and TypeScript from resolving the repo's self-reference.
-const cwd = mkdtempSync(join(process.cwd(), ".package-check-"));
+// Keep the repository's devDependencies out of Node and TypeScript's lookup paths.
+const cwd = mkdtempSync(join(tmpdir(), "md2html-package-"));
 try {
   let tarball = process.argv[2];
   if (!tarball) {
@@ -17,9 +18,13 @@ try {
   const pkg = join(cwd, "node_modules", manifest.name);
   mkdirSync(pkg, { recursive: true });
   execFileSync("tar", ["-xzf", tarball, "--strip-components=1", "-C", pkg]);
+  const packed = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
+  assert.deepEqual(packed.dependencies, { marked: manifest.dependencies.marked });
+  // Copy the locked, dependency-free runtime package; a symlink would resolve back into the repo.
+  cpSync(realpathSync("node_modules/marked"), join(cwd, "node_modules/marked"), { recursive: true });
   writeFileSync(join(cwd, "package.json"), '{"private":true}');
   const cli = join(pkg, manifest.bin.md2html);
-  assert.equal(execFileSync(process.execPath, [cli, "--version"], { encoding: "utf8" }).trim(), manifest.version);
+  assert.equal(execFileSync(process.execPath, [cli, "--version"], { cwd, encoding: "utf8" }).trim(), manifest.version);
 
   const esm = `import * as lib from "${manifest.name}";`;
   const check = `

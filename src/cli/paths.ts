@@ -19,7 +19,7 @@ export type PathPlan = InputPlan & OutputPlan & {
 
 /** Resolves CLI paths and rejects output aliases of protected input files. */
 export async function resolvePathPlan(
-  args: EffectiveCliRunArguments,
+  args: Pick<EffectiveCliRunArguments, "input" | "output" | "css" | "cssBaseDirectory" | "configPath" | "stdout" | "index">,
   workingDirectory = process.cwd()
 ): Promise<PathPlan> {
   const baseDirectory = resolve(workingDirectory);

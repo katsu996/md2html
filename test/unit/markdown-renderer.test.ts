@@ -6,8 +6,7 @@ import { plainTextFromTokens } from "../../src/core/markdown/heading.js";
 import { parseCodeInfo, renderMarkdown } from "../../src/core/markdown/renderer.js";
 import { MarkdownTokenizer } from "../../src/core/markdown/tokenizer.js";
 import { allowedMarkdownUrl } from "../../src/utils/url.js";
-
-const safeOptions = { rawHtml: "escape" as const, gfm: true, breaks: false };
+import { safeOptions } from "../helpers/markdown.js";
 
 describe("Markdown renderer", () => {
   it("renders the supported Markdown and GFM elements", () => {
@@ -288,6 +287,20 @@ describe("URL policy", () => {
   ])("validates image URL %s", (url, allowed) => {
     expect(allowedMarkdownUrl(url, "image")).toBe(allowed ? url : undefined);
   });
+
+  it("encodes spaces in relative paths without double-encoding URLs or escaping attributes twice", () => {
+    const source = "[議事録](<./Meeting Notes%20A.html?a=1&amp;b=2>) ![図](<images/図 1.png>)";
+    expect(renderMarkdown(source, safeOptions).bodyHtml).toBe(
+      '<p><a href="./Meeting%20Notes%20A.html?a=1&amp;b=2">議事録</a> <img src="images/図%201.png" alt="図"></p>\n'
+    );
+  });
+
+  it.each(["java script:bad", "java&#32;script:bad", "./a\tb", "./a\nb", " ./a", "./a ", "https://bad host/"])(
+    "keeps rejecting unsafe whitespace in %s", (url) => {
+      expect(allowedMarkdownUrl(url, "link")).toBeUndefined();
+      expect(allowedMarkdownUrl(url, "image")).toBeUndefined();
+    }
+  );
 
   it("checks encoded schemes even when another percent escape is malformed", () => {
     const source = "[x](java%73cript:100%) ![alt](d%61ta:image/png,%ff) [doc](./100%25-%zz.html)";

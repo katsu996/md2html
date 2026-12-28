@@ -178,6 +178,18 @@ describe("CLI execution", () => {
     expect((await result.io.stdin.next()).done).toBe(false);
   });
 
+  it("decodes UTF-8 across byte chunks from stdin", async () => {
+    async function* stdin() {
+      const bytes = new TextEncoder().encode("# 日本語 🌏");
+      yield bytes.subarray(0, 3);
+      yield bytes.subarray(3, -1);
+      yield bytes.subarray(-1);
+    }
+    const result = memoryIo();
+    expect(await runCli(["-", "--stdout"], { ...result.io, stdin: stdin() })).toBe(0);
+    expect(result.stdout()).toContain("<title>日本語 🌏</title>");
+  });
+
   it("reports a standard-input stream failure without writing HTML", async () => {
     const failingStdin: AsyncIterable<string> = {
       [Symbol.asyncIterator](): AsyncIterator<string> {

@@ -50,6 +50,10 @@ const html = convertMdToHtml("# Hello")
 
 見出しには、インライン装飾を除いたテキストの空白を`-`に置き換えたIDを付けます。大文字・小文字は維持し、重複時は`-2`、`-3`と連番を付けます。例えば`## 見出し`へは`[移動](#見出し)`でリンクできます。空の見出しは`heading`、テーマや脚注の予約名は`heading-`を付けたIDになります。
 
+独自のインライン装飾では、`==ハイライト==` と `++挿入++` は記号のすぐ内側に空白を置かない場合に適用します。`x^2^` と `H~2~O` の上付き・下付きは、コードやリンクなどの内部を除き、空白をまたぎません。`a == b, c == d` や `x^2 + y^2` はそのまま表示します。
+
+空白を含む相対パスは `[議事録](<./Meeting Notes.html>)` や `![図](<images/図 1.png>)` のように山括弧で囲みます。パス中の半角スペースは `%20` として出力し、既存の `%20` は二重にエンコードしません。
+
 `HtmlDocument`は`title(value)`、`lang(value)`、`customCss(css)`、`useDefaultCss(enabled?)`を持ち、すべて同一インスタンスを返します。CSSの適用順は、ブラウザ既定 → `DEFAULT_CSS` → `options.customCss` → `document.customCss()`の呼び出し順です。
 
 `DEFAULT_CSS`、`HtmlDocument`、`Md2HtmlError`もexportされます。ライブラリで発生する安定エラーコードは`INVALID_ARGUMENT`、`INVALID_OPTION`、`MARKDOWN_PARSE_FAILED`、`HTML_BUILD_FAILED`です。
@@ -235,7 +239,7 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 
 `mise.toml`でNode.js `24.24.0`とpnpm `12.30.0`を固定しています。miseを使わない場合は`.node-version`と`package.json`の`packageManager`に合わせてください。`devEngines.runtime`は`24`を指定し、pnpmが使う実際のバージョンは`pnpm-lock.yaml`に固定しています。
 
-CIではNode.js `22`（互換性確認）と`24`、pnpm `12`をメジャー指定し、カバレッジ計測とリリース検証にはNode.js `24`を使います。依存の導入時だけ`engines`をCI用に切り替え、テストと配布の前に`package.json`の完全固定を復元します。
+CIではNode.js `22`（互換性確認）と`24`、pnpm `12`をメジャー指定し、カバレッジ計測とリリース検証にはNode.js `24`を使います。Windowsでもパス区切りと原子的な書き込みのテストを実行します。依存の導入時だけ`engines`をCI用に切り替え、テストと配布の前に`package.json`の完全固定を復元します。
 
 ```bash
 pnpm install --frozen-lockfile
@@ -248,7 +252,7 @@ pnpm run check:package
 pnpm exec vitest bench --run
 ```
 
-`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballを一時ディレクトリに展開し、CLIのバージョン、ESMとCJSの型チェック・実行（混在時のクラスの同一性を含む）、ブラウザ用バンドルと`browser`条件での型解決（Node.js専用APIの除外を含む）を確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
+`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballをリポジトリ外の一時ディレクトリに展開し、依存宣言を検証してから実行時依存の`marked`だけを配置します。CLIのバージョン、ESMとCJSの型チェック・実行（混在時のクラスの同一性を含む）、ブラウザ用バンドルと`browser`条件での型解決（Node.js専用APIの除外を含む）を確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
 
 ### リリース失敗時の再開
 

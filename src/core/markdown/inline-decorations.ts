@@ -9,23 +9,7 @@ const rules = {
   "~": { tag: "sub", delimiter: "~" }
 };
 
-// Stop at Marked's own boundaries instead of rescanning the rest of a paragraph per token.
-const delimiters = Object.values(rules).map(({ delimiter }) => delimiter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-const boundary = new RegExp([/([\\<![`*_])|\n/u.source, ...delimiters].join("|"), "u");
-const gfmBoundary = new RegExp(`${boundary.source}|((?:https?|ftp)://|www\\.|@)`, "iu");
-
-export function inlineTextPrefix(src: string, gfm: boolean, breaks: boolean): string {
-  const next = (gfm ? gfmBoundary : boundary).exec(src.slice(1));
-  if (!next || next[1]) return src;
-  let end = next.index + 1;
-  // Keep the URL prefix or @ in Marked's lookahead, even for a false match.
-  if (next[2]) return src.slice(0, end + next[0].length);
-  if (next[0] === "\n") {
-    if (!breaks && !src.endsWith("  ", end)) return src.slice(0, end + 1);
-    while (end > 1 && src[end - 1] === " ") end--;
-  }
-  return src.slice(0, end);
-}
+export const decorationDelimiters = Object.values(rules).map(({ delimiter }) => delimiter);
 
 const inline = Lexer.rules.inline.normal;
 
@@ -42,6 +26,8 @@ function nestedInline(src: string, links: Links): string | undefined {
 
 function closingDelimiter(src: string, delimiter: string, links: Links): number | undefined {
   for (let i = delimiter.length; i < src.length && src[i] !== "\n"; i++) {
+    // Bare whitespace ends a subscript or superscript, but not nested code or links.
+    if (delimiter.length === 1 && /\s/u.test(src[i]!)) return undefined;
     if (src[i] === "\\" && src[i + 1] !== "\n") {
       i++;
     } else if (src[i] === "`" || src[i] === "[" || src[i] === "<") {
@@ -74,7 +60,7 @@ export const inlineDecorationExtension: TokenizerAndRendererExtension = {
     const end = closingDelimiter(src, rule.delimiter, this.lexer.tokens.links);
     if (end === undefined || end === rule.delimiter.length) return undefined;
     const content = src.slice(rule.delimiter.length, end);
-    if (marker === "+" && content.trim() !== content) return undefined;
+    if (content.trim() !== content) return undefined;
     return {
       type: "decoration", raw: src.slice(0, end + rule.delimiter.length),
       tag: rule.tag, tokens: this.lexer.inlineTokens(content)

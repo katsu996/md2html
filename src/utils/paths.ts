@@ -7,6 +7,11 @@ import { isNodeErrorWithCode } from "./atomic-write.js";
 
 export const INDEX_FILE_NAME = "index.html";
 
+/** Inspect path components without collapsing symlink/.. or treating POSIX backslashes as separators. */
+export function pathSegments(path: string): string[] {
+  return path.split(sep === "\\" ? /[\\/]/u : "/");
+}
+
 /** Keep symlink/.. intact until the filesystem resolves the parent. */
 export function fromDirectory(directory: string, path: string): string {
   return isAbsolute(path) ? path : `${directory}${sep}${path}`;
@@ -57,11 +62,11 @@ async function checkIndexDestination(path: string): Promise<void> {
 
 async function resolveDestinations(output: string, index: boolean) {
   try {
-    const directory = await realpath(dirname(output));
-    const name = basename(output);
-    if (!name || name === "." || name === ".." || output.endsWith(sep)) {
+    const name = pathSegments(output).at(-1);
+    if (!name || name === "." || name === "..") {
       throw new Md2HtmlError("INVALID_OPTION", "Output must be a file path.");
     }
+    const directory = await realpath(dirname(output));
     const target = join(directory, name);
     const destinations = [target];
     if (index) {

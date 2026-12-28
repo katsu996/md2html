@@ -1,8 +1,8 @@
 import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 
-import { fromDirectory, INDEX_FILE_NAME, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
+import { fromDirectory, INDEX_FILE_NAME, pathSegments, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
 import { writeFileAtomically } from "../../utils/atomic-write.js";
 import { buildIndexPageHtml } from "../index-template.js";
 import { Md2HtmlError } from "../conversion/errors.js";
@@ -63,7 +63,7 @@ export async function writeIndex(
 }
 
 function indexResultPath(folderPath: string, indexPath: string): string {
-  return folderPath.split(sep).includes("..") ? indexPath : join(folderPath, INDEX_FILE_NAME);
+  return pathSegments(folderPath).includes("..") ? indexPath : join(folderPath, INDEX_FILE_NAME);
 }
 
 async function resolveFolder(path: string): Promise<string> {

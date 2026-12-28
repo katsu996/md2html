@@ -43,6 +43,14 @@ jobs:
       - name: Test packed CLI, ESM, CJS, types and browser bundle
         run: pnpm run check:package
 
+  windows-paths:
+    name: Windows file operations
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm exec vitest run test/unit/path-separators.test.ts test/unit/atomic-write.test.ts
+
   coverage:
     name: Coverage
     runs-on: ubuntu-latest

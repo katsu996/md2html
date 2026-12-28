@@ -5,6 +5,7 @@ import {
   stderr as processStderr,
   stdout as processStdout
 } from "node:process";
+import { text } from "node:stream/consumers";
 
 import { renderInput, writeConvertedFile } from "../core/io/convert-file.js";
 import { Md2HtmlError } from "../core/conversion/errors.js";
@@ -19,7 +20,7 @@ interface WritableOutput {
 }
 
 interface CliIo {
-  stdin: AsyncIterable<unknown>;
+  stdin: AsyncIterable<Uint8Array | string>;
   stdout: WritableOutput;
   stderr: WritableOutput;
 }
@@ -89,13 +90,9 @@ async function readInputFile(path: string, displayName: string, kind: "input" | 
   }
 }
 
-async function readUtf8FromStdin(input: AsyncIterable<unknown>): Promise<string> {
-  const chunks: Buffer[] = [];
+async function readUtf8FromStdin(input: CliIo["stdin"]): Promise<string> {
   try {
-    for await (const chunk of input) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
-    }
-    return Buffer.concat(chunks).toString("utf8");
+    return await text(input);
   } catch (error) {
     throw new CliOperationError("Cannot read standard input.", error);
   }
