@@ -24,16 +24,24 @@ function nestedInline(src: string, links: Links): string | undefined {
   return FOOTNOTE_REFERENCE.exec(src)?.[0];
 }
 
+function canOpen(marker: string, src: string, previous: string): boolean {
+  if (marker === "^") return !previous.endsWith("[");
+  if (marker === "+") return !/\w$/u.test(previous);
+  if (marker === "~") return !src.startsWith("~~") && !previous.endsWith("~");
+  return true;
+}
+
 function closingDelimiter(src: string, delimiter: string, links: Links): number | undefined {
+  let possibleEnd: number | undefined;
   for (let i = delimiter.length; i < src.length && src[i] !== "\n"; i++) {
     // Bare whitespace ends a subscript or superscript, but not nested code or links.
     if (delimiter.length === 1 && /\s/u.test(src[i]!)) return undefined;
-    if (src[i] === "\\" && src[i + 1] !== "\n") {
+    if (src[i] === "\\" && inline.escape.test(src.slice(i))) {
       i++;
     } else if (src[i] === "`" || src[i] === "[" || src[i] === "<") {
       const nested = nestedInline(src.slice(i), links);
       if (nested) {
-        if (nested.includes("\n")) return undefined;
+        if (nested.includes("\n")) return possibleEnd;
         i += nested.length - 1;
       } else if (src[i] === "`") {
         while (src[i + 1] === "`") i++;
@@ -41,9 +49,19 @@ function closingDelimiter(src: string, delimiter: string, links: Links): number 
     } else if (src.startsWith(delimiter, i)) {
       // A GFM strike run is neither an opening nor a closing subscript marker.
       if (delimiter === "~" && src.startsWith("~~", i)) return undefined;
-      return i;
+      // Prefer a later closing marker for C++ in prose, but keep ++C++ and ++D++ separate.
+      if (delimiter === "++" && src[i - 1] === "C" && !/\w/u.test(src[i - 2]!)) {
+        possibleEnd ??= i;
+        i++;
+        continue;
+      }
+      if (possibleEnd !== undefined && canOpen("+", src.slice(i), src[i - 1]!) && /^\+\+\S[^\n]*?\+\+/u.test(src.slice(i))) {
+        return possibleEnd;
+      }
+      return /\s/u.test(src[i - 1]!) ? possibleEnd : i;
     }
   }
+  return possibleEnd;
 }
 
 export const inlineDecorationExtension: TokenizerAndRendererExtension = {
@@ -53,10 +71,7 @@ export const inlineDecorationExtension: TokenizerAndRendererExtension = {
     const marker = src[0] as keyof typeof rules;
     const rule = rules[marker];
     if (!rule || !src.startsWith(rule.delimiter)) return undefined;
-    const previous = tokens.at(-1)?.raw ?? "";
-    if (marker === "^" && previous.endsWith("[")) return undefined;
-    if (marker === "+" && /\w$/u.test(previous)) return undefined;
-    if (marker === "~" && (src.startsWith("~~") || previous.endsWith("~"))) return undefined;
+    if (!canOpen(marker, src, tokens.at(-1)?.raw ?? "")) return undefined;
     const end = closingDelimiter(src, rule.delimiter, this.lexer.tokens.links);
     if (end === undefined || end === rule.delimiter.length) return undefined;
     const content = src.slice(rule.delimiter.length, end);

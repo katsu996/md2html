@@ -39,6 +39,13 @@ describe("Inline decorations", () => {
   it.each([
     ["==`a==b`==", "<mark><code>a==b</code></mark>"],
     ["++`i++`++", "<ins><code>i++</code></ins>"],
+    ["++C++の例++", "<ins>C++の例</ins>"],
+    ["++Learn C++ today++", "<ins>Learn C++ today</ins>"],
+    ["++C++ and ++D++", "<ins>C</ins> and <ins>D</ins>"],
+    ["++C++、++D++", "<ins>C</ins>、<ins>D</ins>"],
+    ["++C++の例++です", "<ins>C++の例</ins>です"],
+    ["++C++", "<ins>C</ins>"],
+    ["x^a\\ b^ H~a\\ b~", "x^a\\ b^ H~a\\ b~"],
     ["==``a`==b``==", "<mark><code>a`==b</code></mark>"],
     ["==1 + 1 = 2==", "<mark>1 + 1 = 2</mark>"],
     ["==[doc](?a=1)==", '<mark><a href="?a=1">doc</a></mark>'],
