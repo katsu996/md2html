@@ -6,6 +6,8 @@ const LIGHT_THEME = `  color-scheme: light;
   --md2html-muted: #615d59;
   --md2html-border: #e6e6e6;
   --md2html-accent: #006fd4;
+  --md2html-mark-surface: #fff0a8;
+  --md2html-mark-text: #31302e;
   --md2html-focus: #0075de;
   --md2html-code-surface: #f6f5f4;
   --md2html-control-surface: #ffffff;
@@ -22,6 +24,8 @@ const DARK_THEME = `  color-scheme: dark;
   --md2html-muted: #aaa6a1;
   --md2html-border: #3b3a38;
   --md2html-accent: #62aef0;
+  --md2html-mark-surface: #665018;
+  --md2html-mark-text: #fff6cf;
   --md2html-focus: #62aef0;
   --md2html-code-surface: #292827;
   --md2html-control-surface: #292827;
@@ -147,6 +151,15 @@ body {
 
 .md2html del {
   color: var(--md2html-muted);
+}
+
+.md2html mark {
+  background: var(--md2html-mark-surface);
+  color: var(--md2html-mark-text);
+}
+
+.md2html mark :is(strong, a, del) {
+  color: inherit;
 }
 
 .md2html .md2html-footnotes {
