@@ -87,8 +87,7 @@ describe("CLI path policy", () => {
     await writeFile(css, "p {}", "utf8");
 
     const plan = await resolvePathPlan({
-      input, output: join(directory, ".", "output.html"), css: [css], title: undefined, lang: undefined,
-      defaultCss: true, allowHtml: false, index: false, siteTitle: undefined, stdout: false, force: false,
+      input, output: join(directory, ".", "output.html"), css: [css], index: false, stdout: false,
       cssBaseDirectory: directory, configPath: undefined
     });
     expect(plan.inputPath).toBe(resolve(input));
@@ -96,13 +95,12 @@ describe("CLI path policy", () => {
     expect(plan.cssFiles).toMatchObject([{ path: resolve(css), displayName: css }]);
 
     await expect(resolvePathPlan({
-      input, output: join(directory, "nested", "..", "input file.md"), css: [], title: undefined,
-      lang: undefined, defaultCss: true, allowHtml: false, index: false, siteTitle: undefined, stdout: false, force: true,
+      input, output: join(directory, "nested", "..", "input file.md"), css: [], index: false, stdout: false,
       cssBaseDirectory: directory, configPath: undefined
     })).rejects.toMatchObject({ code: "INVALID_OPTION" });
     await expect(resolvePathPlan({
-      input, output: css, css: [css], title: undefined, lang: undefined, defaultCss: true,
-      allowHtml: false, index: false, siteTitle: undefined, stdout: false, force: true, cssBaseDirectory: directory, configPath: undefined
+      input, output: css, css: [css], index: false, stdout: false,
+      cssBaseDirectory: directory, configPath: undefined
     })).rejects.toThrow("must not be the input Markdown or a CSS input file");
   });
 
@@ -114,8 +112,7 @@ describe("CLI path policy", () => {
     await symlink(input, outputAlias);
 
     await expect(resolvePathPlan({
-      input, output: outputAlias, css: [], title: undefined, lang: undefined, defaultCss: true,
-      allowHtml: false, index: false, siteTitle: undefined, stdout: false, force: true,
+      input, output: outputAlias, css: [], index: false, stdout: false,
       cssBaseDirectory: directory, configPath: undefined
     })).rejects.toThrow("must not be the input Markdown");
     expect(await realpath(outputAlias)).toBe(await realpath(input));

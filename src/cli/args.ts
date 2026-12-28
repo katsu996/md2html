@@ -104,18 +104,8 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
       css: parsed.values.css,
       title: parsed.values.title,
       lang: parsed.values.lang,
-      defaultCss: booleanOverride(
-        parsed.values["default-css"],
-        parsed.values["no-default-css"],
-        "--default-css",
-        "--no-default-css"
-      ),
-      allowHtml: booleanOverride(
-        parsed.values["allow-html"],
-        parsed.values["no-allow-html"],
-        "--allow-html",
-        "--no-allow-html"
-      ),
+      defaultCss: booleanOverride(parsed.values, "default-css"),
+      allowHtml: booleanOverride(parsed.values, "allow-html"),
       stdout: stdout === true,
       index: index === true,
       siteTitle: parsed.values["site-title"],
@@ -159,19 +149,12 @@ function errorMessage(error: unknown): string {
 }
 
 function booleanOverride(
-  enabled: boolean | undefined,
-  disabled: boolean | undefined,
-  enabledOption: string,
-  disabledOption: string
+  values: ReturnType<typeof parseOptions>["values"],
+  name: "default-css" | "allow-html"
 ): boolean | undefined {
-  if (enabled === true && disabled === true) {
-    throw new CliUsageError(`${enabledOption} and ${disabledOption} cannot be used together.`);
+  const disabled = values[`no-${name}`];
+  if (values[name] && disabled) {
+    throw new CliUsageError(`--${name} and --no-${name} cannot be used together.`);
   }
-  if (enabled === true) {
-    return true;
-  }
-  if (disabled === true) {
-    return false;
-  }
-  return undefined;
+  return disabled ? false : values[name];
 }
