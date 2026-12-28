@@ -52,6 +52,8 @@ describe("HtmlDocument and complete HTML template", () => {
     expect(document.toString()).toContain('<html lang="en-US" data-md2html-theme="auto">');
     expect(() => document.title(1 as unknown as string)).toThrow(Md2HtmlError);
     expect(() => document.lang("en  us")).toThrow(Md2HtmlError);
+    expect(() => document.lang(undefined as unknown as string)).toThrow(Md2HtmlError);
+    expect(document.toString()).toContain('<html lang="en-US"');
     expect(() => document.customCss(null as unknown as string)).toThrow(Md2HtmlError);
     expect(() => document.useDefaultCss("yes" as unknown as boolean)).toThrow(Md2HtmlError);
   });
