@@ -11,8 +11,10 @@ export function buildIndexPageHtml(
   options: Readonly<NormalizedIndexPageOptions>
 ): string {
   const title = options.siteTitle ?? DEFAULT_INDEX_TITLE;
-  return HtmlDocument.fromRenderedMarkdown({
-    ...options,
+  return HtmlDocument.fromDocumentState({
+    lang: options.lang,
+    defaultCss: options.defaultCss,
+    customCss: options.customCss,
     bodyHtml: indexBodyHtml(entries, title),
     title,
     backLink: false

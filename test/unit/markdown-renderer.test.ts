@@ -147,6 +147,19 @@ const answer = 42;
       .toContain('<a href="doc">https://example.org</a>');
   });
 
+  it.each([
+    ["[**詳細**](detail.html)", "<strong>詳細</strong>"],
+    ["[詳細][ref]", "詳細"],
+    ["<https://example.org>", "https://example.org"],
+    ["==[詳細](detail.html)==", "<mark>詳細</mark>"],
+    ["![図](img.png)", '<img src="img.png" alt="図">']
+  ])("keeps only the outer anchor around %s", (inner, expected) => {
+    const markdown = `[例 ${inner} 続き](main.html) [次](next.html)\n\n[ref]: detail.html`;
+    expect(renderMarkdown(markdown, safeOptions).bodyHtml).toBe(
+      `<p><a href="main.html">例 ${expected} 続き</a> <a href="next.html">次</a></p>\n`
+    );
+  });
+
   it("uses visible heading and alt text only when raw HTML is allowed", () => {
     const source = '# **<em>題名</em>**<br>補足\n\n[移動](#題名-補足) ![<b>図</b>](a.png)';
     const allowed = renderMarkdown(source, { ...safeOptions, rawHtml: "allow" });

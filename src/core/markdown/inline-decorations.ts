@@ -11,15 +11,19 @@ const rules = {
 
 // Stop at Marked's own boundaries instead of rescanning the rest of a paragraph per token.
 const delimiters = Object.values(rules).map(({ delimiter }) => delimiter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-const boundary = new RegExp([/([\\<![`*_])/u.source, ...delimiters].join("|"), "u");
-const boundaryWithBreaks = new RegExp(`${boundary.source}|\\n`, "u");
+const boundary = new RegExp([/([\\<![`*_])|\n/u.source, ...delimiters].join("|"), "u");
+const gfmBoundary = new RegExp(`${boundary.source}|((?:https?|ftp)://|www\\.|@)`, "iu");
 
-export function inlineTextPrefix(src: string, breaks: boolean): string {
-  const next = (breaks ? boundaryWithBreaks : boundary).exec(src.slice(1));
+export function inlineTextPrefix(src: string, gfm: boolean, breaks: boolean): string {
+  const next = (gfm ? gfmBoundary : boundary).exec(src.slice(1));
   if (!next || next[1]) return src;
   let end = next.index + 1;
-  // Leave spaces preceding a soft break for br().
-  if (next[0] === "\n") while (end > 1 && src[end - 1] === " ") end--;
+  // Keep the URL prefix or @ in Marked's lookahead, even for a false match.
+  if (next[2]) return src.slice(0, end + next[0].length);
+  if (next[0] === "\n") {
+    if (!breaks && !src.endsWith("  ", end)) return src.slice(0, end + 1);
+    while (end > 1 && src[end - 1] === " ") end--;
+  }
   return src.slice(0, end);
 }
 
@@ -49,6 +53,8 @@ function closingDelimiter(src: string, delimiter: string, links: Links): number 
         while (src[i + 1] === "`") i++;
       }
     } else if (src.startsWith(delimiter, i)) {
+      // A GFM strike run is neither an opening nor a closing subscript marker.
+      if (delimiter === "~" && src.startsWith("~~", i)) return undefined;
       return i;
     }
   }

@@ -82,7 +82,16 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
     throw new CliUsageError("An input Markdown file or '-' is required.");
   }
 
-  const config = parsed.values.config;
+  const { config, output, stdout, index } = parsed.values;
+  if (stdout && output !== undefined) {
+    throw new CliUsageError("--output and --stdout cannot be used together.");
+  }
+  if (stdout && index) {
+    throw new CliUsageError("--index cannot be used with --stdout.");
+  }
+  if (input === "-" && !stdout && output === undefined) {
+    throw new CliUsageError("Standard input requires --stdout or --output.");
+  }
   if (config !== undefined && parsed.values["no-config"] === true) {
     throw new CliUsageError("--config and --no-config cannot be used together.");
   }
@@ -91,7 +100,7 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
     kind: "run",
     value: {
       input,
-      output: parsed.values.output,
+      output,
       css: parsed.values.css,
       title: parsed.values.title,
       lang: parsed.values.lang,
@@ -107,8 +116,8 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
         "--allow-html",
         "--no-allow-html"
       ),
-      stdout: parsed.values.stdout === true,
-      index: parsed.values.index === true,
+      stdout: stdout === true,
+      index: index === true,
       siteTitle: parsed.values["site-title"],
       force: parsed.values.force === true,
       config,

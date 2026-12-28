@@ -1,12 +1,14 @@
 import { access, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { temporaryDirectory } from "../helpers/temporary-directory.js";
 import { memoryIo } from "../helpers/memory-io.js";
 
 import manifest from "../../package.json" with { type: "json" };
 import { runCli as runCliWithConfig } from "../../src/cli/run.js";
+
+vi.mock("node:fs/promises", { spy: true });
 
 async function runCli(
   args: readonly string[],
@@ -227,6 +229,26 @@ describe("CLI index generation", () => {
     expect(result.stderr()).toContain("CSS input file");
     expect(await readFile(css, "utf8")).toBe("p { color: red; }");
     expect(await readdir(directory)).toHaveLength(2);
+  });
+
+  it("rechecks CSS after reading Markdown before writing either file", async () => {
+    const directory = await temporaryDirectory();
+    const css = join(directory, "theme.css");
+    const index = join(directory, "index.html");
+    await writeFile(css, "p {}");
+    await writeFile(index, "original");
+    await writeFile(join(directory, "input.md"), "# Article");
+    vi.mocked(readFile).mockImplementationOnce(async () => {
+      await rm(css);
+      await symlink(index, css);
+      return "# Article";
+    });
+    const result = memoryIo();
+    const args = ["input.md", "--no-config", "--css", "theme.css", "--index"];
+    expect(await runCliWithConfig(args, result.io, directory)).toBe(2);
+    expect(result.stderr()).toContain("CSS input file");
+    expect(await readFile(index, "utf8")).toBe("original");
+    await expect(access(join(directory, "input.html"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("keeps the article if index.html becomes a directory while waiting for stdin", async () => {

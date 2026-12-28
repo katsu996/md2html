@@ -15,8 +15,8 @@ export class HtmlDocument {
     this.#state = { ...initialState, customCss: [...initialState.customCss] };
   }
 
-  /** @internal Creates a document from a single rendered Markdown token stream. */
-  static fromRenderedMarkdown(initialState: DocumentState): HtmlDocument {
+  /** @internal Creates an article or index from its rendered body and document settings. */
+  static fromDocumentState(initialState: DocumentState): HtmlDocument {
     return new HtmlDocument(initialState);
   }
 

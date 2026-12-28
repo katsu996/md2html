@@ -7,7 +7,7 @@ import { fromDirectory } from "../utils/paths.js";
 import type { CliRunArguments } from "./args.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 
-const CONFIG_FILE_NAMES = [".md2htmlrc", ".md2htmlrc.json", "md2html.config.json"] as const;
+const CONFIG_FILE_NAMES = ["package.json", ".md2htmlrc", ".md2htmlrc.json", "md2html.config.json"] as const;
 const CONFIG_KEYS = ["css", "title", "lang", "defaultCss", "allowHtml"] as const;
 
 type NormalizedCliConfig = Pick<CliRunArguments, typeof CONFIG_KEYS[number]>;
@@ -32,7 +32,7 @@ export async function resolveCliConfiguration(
 ): Promise<EffectiveCliRunArguments> {
   const startDirectory = resolve(workingDirectory);
   const loaded = args.config !== undefined
-    ? await loadExplicitConfig(fromDirectory(startDirectory, args.config))
+    ? await loadConfigFile(fromDirectory(startDirectory, args.config), true)
     : args.searchConfig
       ? await searchForConfig(startDirectory)
       : undefined;
@@ -60,17 +60,9 @@ async function searchForConfig(startDirectory: string): Promise<LoadedCliConfig 
   let directory = startDirectory;
 
   for (;;) {
-    const packageConfig = await loadPackageConfig(join(directory, "package.json"), false);
-    if (packageConfig !== undefined) {
-      return packageConfig;
-    }
-
     for (const name of CONFIG_FILE_NAMES) {
-      const path = join(directory, name);
-      const source = await readOptionalConfigFile(path);
-      if (source !== undefined) {
-        return loadedConfig(normalizeConfig(parseJson(source, path), path), path);
-      }
+      const config = await loadConfigFile(join(directory, name), false);
+      if (config) return config;
     }
 
     const parent = dirname(directory);
@@ -81,61 +73,27 @@ async function searchForConfig(startDirectory: string): Promise<LoadedCliConfig 
   }
 }
 
-async function loadExplicitConfig(path: string): Promise<LoadedCliConfig> {
-  if (basename(path) === "package.json") {
-    const config = await loadPackageConfig(path, true);
-    if (config === undefined) {
-      throw new CliUsageError(`No "md2html" configuration was found in: ${path}`);
-    }
-    return config;
-  }
-
-  const source = await readRequiredConfigFile(path);
-  return loadedConfig(normalizeConfig(parseJson(source, path), path), path);
-}
-
-async function loadPackageConfig(
-  path: string,
-  required: boolean
-): Promise<LoadedCliConfig | undefined> {
-  const source = required
-    ? await readRequiredConfigFile(path)
-    : await readOptionalConfigFile(path);
-  if (source === undefined) {
-    return undefined;
-  }
-
-  const packageJson = parseJson(source, path);
-  if (!isRecord(packageJson)) {
-    throw new CliUsageError(`package.json must contain a JSON object: ${path}`);
-  }
-  if (!Object.prototype.hasOwnProperty.call(packageJson, "md2html")) {
-    return undefined;
-  }
-  return loadedConfig(normalizeConfig(packageJson.md2html, path), path);
-}
-
-function loadedConfig(value: NormalizedCliConfig, path: string): LoadedCliConfig {
-  return { value, path, directory: dirname(path) };
-}
-
-async function readRequiredConfigFile(path: string): Promise<string> {
-  const source = await readOptionalConfigFile(path);
-  if (source === undefined) {
-    throw new CliOperationError(`Cannot read configuration file: ${path}`);
-  }
-  return source;
-}
-
-async function readOptionalConfigFile(path: string): Promise<string | undefined> {
+async function loadConfigFile(path: string, required: boolean): Promise<LoadedCliConfig | undefined> {
+  let source: string;
   try {
-    return await readFile(path, "utf8");
+    source = await readFile(path, "utf8");
   } catch (error) {
-    if (isNodeErrorWithCode(error, "ENOENT") || isNodeErrorWithCode(error, "ENOTDIR")) {
+    if (!required && (isNodeErrorWithCode(error, "ENOENT") || isNodeErrorWithCode(error, "ENOTDIR"))) {
       return undefined;
     }
     throw new CliOperationError(`Cannot read configuration file: ${path}`, error);
   }
+
+  let value = parseJson(source, path);
+  if (basename(path) === "package.json") {
+    if (!isRecord(value)) throw new CliUsageError(`package.json must contain a JSON object: ${path}`);
+    if (!Object.hasOwn(value, "md2html")) {
+      if (!required) return undefined;
+      throw new CliUsageError(`No "md2html" configuration was found in: ${path}`);
+    }
+    value = value.md2html;
+  }
+  return { value: normalizeConfig(value, path), path, directory: dirname(path) };
 }
 
 function parseJson(source: string, path: string): unknown {

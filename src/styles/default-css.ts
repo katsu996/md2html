@@ -168,6 +168,7 @@ body {
   font-size: 0.875rem;
 }
 
+.md2html-index-back a,
 .md2html a {
   color: var(--md2html-accent);
   text-decoration: underline;
@@ -175,6 +176,7 @@ body {
   text-underline-offset: 0.15em;
 }
 
+.md2html-index-back a:focus-visible,
 .md2html a:focus-visible {
   outline: 3px solid var(--md2html-focus);
   outline-offset: 2px;
@@ -400,8 +402,7 @@ body {
   margin: 0 0 16px;
 }
 
-.md2html-index {
-  margin: 16px 0;
+.md2html .md2html-index {
   padding-left: 28px;
 }
 
@@ -438,6 +439,7 @@ body {
     box-shadow: none;
   }
 
+  .md2html-index-back a,
   .md2html a {
     color: #000000;
   }

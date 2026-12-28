@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_CSS } from "../../src/index.js";
 
 /** Extracts the flat declaration block opened by the given selector. */
-function declarationBlock(selector: string): string {
-  const start = DEFAULT_CSS.indexOf(`${selector} {`);
+function declarationBlock(selector: string, css = DEFAULT_CSS): string {
+  const start = css.indexOf(`${selector} {`);
   expect(start).toBeGreaterThanOrEqual(0);
-  return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf("}", start));
+  return css.slice(start, css.indexOf("}", start));
 }
 
 describe("DEFAULT_CSS", () => {
@@ -120,8 +120,14 @@ describe("DEFAULT_CSS", () => {
   });
 
   it("keeps the hidden toggle invisible even when author CSS sets display", () => {
-    expect(DEFAULT_CSS).toContain(".md2html-theme-toggle[hidden] {");
-    expect(DEFAULT_CSS).toContain("display: none");
+    expect(declarationBlock(".md2html-theme-toggle[hidden]")).toContain("display: none;");
+  });
+
+  it("shares link and focus styles with the back link and overrides the article list indent", () => {
+    expect(declarationBlock(".md2html-index-back a,\n.md2html a")).toContain("color: var(--md2html-accent)");
+    expect(declarationBlock(".md2html-index-back a:focus-visible,\n.md2html a:focus-visible"))
+      .toContain("outline: 3px solid var(--md2html-focus)");
+    expect(declarationBlock(".md2html .md2html-index")).toContain("padding-left: 28px;");
   });
 
   it("keeps table alignment attributes and only defaults unaligned cells to left", () => {
@@ -163,12 +169,11 @@ describe("DEFAULT_CSS", () => {
   });
 
   it("forces a light theme and hides the button in print", () => {
-    const print = DEFAULT_CSS.slice(DEFAULT_CSS.indexOf("@media print"));
-    expect(print).toContain('html[data-md2html-theme]');
-    expect(print).toContain("color-scheme: light");
-    expect(print).toContain("--md2html-canvas: #f6f5f4");
-    expect(print).toContain(".md2html-theme-toggle");
-    expect(print).toContain("display: none");
+    const print = DEFAULT_CSS.split("@media print {")[1]!.split("\n}")[0]!;
+    const theme = declarationBlock("html[data-md2html-theme]", print);
+    expect(theme).toContain("color-scheme: light");
+    expect(theme).toContain("--md2html-canvas: #f6f5f4");
+    expect(declarationBlock(".md2html-theme-toggle", print)).toContain("display: none;");
   });
 
   it("does not filter images or animate the theme", () => {
@@ -180,6 +185,6 @@ describe("DEFAULT_CSS", () => {
   });
 
   it("keeps the dark icon invisible while the hidden attribute is present", () => {
-    expect(DEFAULT_CSS).toContain(".md2html-theme-toggle svg[hidden] {");
+    expect(declarationBlock(".md2html-theme-toggle svg[hidden]")).toContain("display: none;");
   });
 });

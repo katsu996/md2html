@@ -9,7 +9,6 @@ import {
 import { renderInput, writeConvertedFile } from "../core/io/convert-file.js";
 import { Md2HtmlError } from "../core/conversion/errors.js";
 import { normalizeFileOptions } from "../core/normalize.js";
-import { prepareOutput } from "../utils/paths.js";
 import { resolveCliConfiguration } from "./config.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 import { resolvePathPlan } from "./paths.js";
@@ -70,11 +69,7 @@ export async function runCli(
       io.stdout.write(renderInput(markdown, plan.inputPath, options));
       return 0;
     }
-    // Destinations and input aliases can change during an unbounded wait for stdin.
-    const target = plan.stdin
-      ? await prepareOutput(plan.outputPath, options.index, plan.protectedInputs)
-      : plan.outputPath;
-    await writeConvertedFile(markdown, plan.inputPath, target, options, plan.outputDisplayName);
+    await writeConvertedFile(markdown, plan.inputPath, options, plan);
     return 0;
   } catch (error) {
     const code = exitCodeForError(error);
