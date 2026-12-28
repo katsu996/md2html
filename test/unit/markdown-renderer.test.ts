@@ -128,6 +128,25 @@ const answer = 42;
     );
   });
 
+  it("keeps escaping text after literal raw tags, even across paragraphs", () => {
+    const source = "a <code>1 & 2 < 3</code> <pre>open\n\n4 < 5 & 6";
+    expect(renderMarkdown(source, safeOptions).bodyHtml).toBe(
+      "<p>a &lt;code&gt;1 &amp; 2 &lt; 3&lt;/code&gt; &lt;pre&gt;open</p>\n<p>4 &lt; 5 &amp; 6</p>\n"
+    );
+    expect(renderMarkdown(source, { ...safeOptions, rawHtml: "allow" }).bodyHtml)
+      .toContain("<code>1 & 2 < 3</code>");
+  });
+
+  it("does not let escaped anchors open or close Markdown links", () => {
+    const source = 'a <a href="doc">https://example.org</a> [x </a> [^n]](doc)\n\n[^n]: unused';
+    expect(renderMarkdown(source, safeOptions).bodyHtml).toBe(
+      '<p>a &lt;a href="doc"&gt;<a href="https://example.org">https://example.org</a>&lt;/a&gt; ' +
+      '<a href="doc">x &lt;/a&gt; [^n]</a></p>\n'
+    );
+    expect(renderMarkdown(source, { ...safeOptions, rawHtml: "allow" }).bodyHtml)
+      .toContain('<a href="doc">https://example.org</a>');
+  });
+
   it("uses visible heading and alt text only when raw HTML is allowed", () => {
     const source = '# **<em>題名</em>**<br>補足\n\n[移動](#題名-補足) ![<b>図</b>](a.png)';
     const allowed = renderMarkdown(source, { ...safeOptions, rawHtml: "allow" });
@@ -255,6 +274,11 @@ describe("URL policy", () => {
     ["file:///tmp/image.png", false]
   ])("validates image URL %s", (url, allowed) => {
     expect(allowedMarkdownUrl(url, "image")).toBe(allowed ? url : undefined);
+  });
+
+  it("checks encoded schemes even when another percent escape is malformed", () => {
+    const source = "[x](java%73cript:100%) ![alt](d%61ta:image/png,%ff) [doc](./100%25-%zz.html)";
+    expect(renderMarkdown(source, safeOptions).bodyHtml).toBe('<p>x alt <a href="./100%25-%zz.html">doc</a></p>\n');
   });
 
   it("does not emit the repeatedly decoded scheme probe as a URL", () => {
