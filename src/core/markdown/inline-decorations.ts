@@ -55,10 +55,11 @@ function closingDelimiter(src: string, delimiter: string, links: Links): number 
         i++;
         continue;
       }
-      if (possibleEnd !== undefined && canOpen("+", src.slice(i), src[i - 1]!) && /^\+\+\S[^\n]*?\+\+/u.test(src.slice(i))) {
+      // A separator before the next ++ indicates a separate insertion (e.g. ++C++、++D++).
+      if (possibleEnd !== undefined && /[\s\p{P}]/u.test(src[i - 1]!) && /\S/u.test(src[i + 2] ?? "")) {
         return possibleEnd;
       }
-      return /\s/u.test(src[i - 1]!) ? possibleEnd : i;
+      return i;
     }
   }
   return possibleEnd;

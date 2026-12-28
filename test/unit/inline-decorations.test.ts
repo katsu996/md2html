@@ -44,6 +44,8 @@ describe("Inline decorations", () => {
     ["++C++ and ++D++", "<ins>C</ins> and <ins>D</ins>"],
     ["++C++、++D++", "<ins>C</ins>、<ins>D</ins>"],
     ["++C++の例++です", "<ins>C++の例</ins>です"],
+    ["++C++の例++、++追記++", "<ins>C++の例</ins>、<ins>追記</ins>"],
+    ["++C++の例++です。次は++追加++", "<ins>C++の例</ins>です。次は<ins>追加</ins>"],
     ["++C++", "<ins>C</ins>"],
     ["x^a\\ b^ H~a\\ b~", "x^a\\ b^ H~a\\ b~"],
     ["==``a`==b``==", "<mark><code>a`==b</code></mark>"],
