@@ -10,7 +10,7 @@ type InputPlan =
 
 type OutputPlan =
   | { stdout: true }
-  | { stdout: false; outputPath: string; outputDisplayName: string };
+  | { stdout: false; outputPath: string; outputDisplayName: string; protectedInputs: ProtectedInput[] };
 
 export type PathPlan = InputPlan & OutputPlan & {
   inputDisplayName: string;
@@ -53,5 +53,5 @@ export async function resolvePathPlan(
   protectedInputs.push(...cssFiles);
   if (args.configPath) protectedInputs.push({ path: args.configPath, kind: "configuration" });
   const outputPath = await prepareOutput(output, args.index, protectedInputs);
-  return { ...common, stdout: false, outputPath, outputDisplayName: args.output ?? outputPath };
+  return { ...common, stdout: false, outputPath, outputDisplayName: args.output ?? outputPath, protectedInputs };
 }
