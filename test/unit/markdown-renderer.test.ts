@@ -159,6 +159,13 @@ describe("Code block titles", () => {
     expect(html).not.toContain("language-html:sample");
   });
 
+  it("preserves the same escaped code and trailing blank lines with or without a title", () => {
+    const code = '\nconst x = "<&>";\n\n\n```';
+    const plain = renderMarkdown("```js" + code, safeOptions).bodyHtml.trimEnd();
+    const titled = renderMarkdown("```js:example" + code, safeOptions).bodyHtml;
+    expect(titled).toContain(`<figcaption>example</figcaption>${plain}</figure>`);
+  });
+
   it("keeps untitled fences on the default rendering", () => {
     const html = renderMarkdown("```js\nconst a = 1;\n```\n\n```\nplain\n```", safeOptions).bodyHtml;
     expect(html).toContain('<pre><code class="language-js">');

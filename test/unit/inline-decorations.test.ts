@@ -43,12 +43,25 @@ describe("Inline decorations", () => {
     ["==``a`==b``==", "<mark><code>a`==b</code></mark>"],
     ["==1 + 1 = 2==", "<mark>1 + 1 = 2</mark>"],
     ["==[doc](?a=1)==", '<mark><a href="?a=1">doc</a></mark>'],
+    ["==[doc](?id=YQ==)==", '<mark><a href="?id=YQ==">doc</a></mark>'],
+    ['==[a==b](url "A==B")==', '<mark><a href="url" title="A==B">a==b</a></mark>'],
+    ["==![pic](?id=YQ==)==", '<mark><img src="?id=YQ==" alt="pic"></mark>'],
+    ["==[a](one)==[b](two)", '<mark><a href="one">a</a></mark><a href="two">b</a>'],
+    ["==<https://example.org/?q=a==>==", '<mark><a href="https://example.org/?q=a==">https://example.org/?q=a==</a></mark>'],
     ["==a \\== b==", "<mark>a == b</mark>"],
     ["==a\nb==", "==a\nb=="],
     ["==`a==\nb`", "==<code>a== b</code>"],
     ["==``a==", "<mark>``a</mark>"]
   ])("preserves inline content in %s", (source, expected) => {
     expect(renderMarkdown(source, safeOptions).bodyHtml).toBe(`<p>${expected}</p>\n`);
+  });
+
+  it("skips reference links and footnotes when finding closing markers", () => {
+    const html = renderMarkdown("==[a][b==c]== ^a[^b]^\n\n[b==c]: /doc\n\n[^b]: note", safeOptions).bodyHtml;
+    expect(html).toContain('<mark><a href="/doc">a</a></mark>');
+    expect(html).toContain('<sup>a<sup class="md2html-footnote-ref"');
+    expect(html).toContain("</a></sup></sup>");
+    expect(html).toContain("<p>note ");
   });
 
   it("keeps GFM strikethrough working alongside subscript", () => {

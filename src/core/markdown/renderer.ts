@@ -74,11 +74,8 @@ function createRenderer(rawHtml: RawHtmlMode): Renderer {
     if (info === undefined) {
       return defaultCode.call(this, token);
     }
-    const languageClass = info.language === ""
-      ? ""
-      : ` class="language-${escapeHtmlAttribute(info.language)}"`;
-    const codeText = `${escapeHtmlText(token.text.replace(/\n+$/u, ""))}\n`;
-    return `<figure class="md2html-code-block"><figcaption>${escapeHtmlText(info.title)}</figcaption><pre><code${languageClass}>${codeText}</code></pre></figure>`;
+    const code = defaultCode.call(this, { ...token, lang: info.language });
+    return `<figure class="md2html-code-block"><figcaption>${escapeHtmlText(info.title)}</figcaption>${code.trimEnd()}</figure>`;
   };
 
   renderer.checkbox = ({ checked }: Tokens.Checkbox): string =>

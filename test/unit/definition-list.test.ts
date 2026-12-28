@@ -54,6 +54,17 @@ describe("Definition lists", () => {
     expect(renderMarkdown("   ```txt\n: code\n   ```", safeOptions).bodyHtml).toContain(': code\n</code>');
   });
 
+  it.each(["\tterm", "   \tterm", "    term"])('preserves indented code %j before a colon line', (line) => {
+    const html = renderMarkdown(`${line}\n: def`, safeOptions).bodyHtml;
+    expect(html).toContain("<pre><code>");
+    expect(html).not.toContain("<dl>");
+  });
+
+  it("does not accept a tab-indented definition or an empty list marker as a term", () => {
+    expect(renderMarkdown("term\n\t: def", safeOptions).bodyHtml).not.toContain("<dl>");
+    expect(renderMarkdown("-\n: def", safeOptions).bodyHtml).toContain("<ul>");
+  });
+
   it("resolves forward links and numbers notes in display order", () => {
     const html = renderMarkdown("用語\n: 説明[^n] [例][link]\n\n[^n]: 注釈\n\n[link]: /sample", safeOptions).bodyHtml;
     expect(html).toContain('<a href="/sample">例</a>');
