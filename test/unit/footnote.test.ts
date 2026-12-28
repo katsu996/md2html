@@ -71,6 +71,20 @@ describe("Footnotes", () => {
     expect(html).toContain("<code>コード</code>");
   });
 
+  it("recognizes up to three spaces before a definition but leaves code alone", () => {
+    const html = renderMarkdown("A[^a] B[^b] C[^c]\n\n    [^c]: code\n\n [^a]: one\n   [^b]: two words", safeOptions).bodyHtml;
+    expect(html).toContain("<p>one ");
+    expect(html).toContain("<p>two words ");
+    expect(html).toContain("C[^c]");
+    expect(html).toContain("<pre><code>[^c]: code");
+    expect(html).not.toContain('href="one"');
+  });
+
+  it("preserves code indentation when the definition starts on the next line", () => {
+    const html = renderMarkdown("A[^n]\n\n[^n]:\n        one\n        two", safeOptions).bodyHtml;
+    expect(html).toContain("<pre><code>one\ntwo\n</code></pre>");
+  });
+
   it("supports 4-space indented continuation lines", () => {
     const html = renderMarkdown("本文[^n]\n\n[^n]: 一行目\n    二行目\n", safeOptions).bodyHtml;
     expect(html).toContain("一行目");
