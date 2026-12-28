@@ -2,7 +2,8 @@ import { access, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { buildIndexPageHtml, collectIndexEntries, generateIndex } from "../../src/core/io/index-page.js";
+import { buildIndexPageHtml } from "../../src/core/index-template.js";
+import { collectIndexEntries, generateIndex } from "../../src/core/io/index-page.js";
 import { Md2HtmlError } from "../../src/core/conversion/errors.js";
 import type { IndexPageEntry, NormalizedIndexPageOptions } from "../../src/core/types.js";
 import { temporaryDirectory } from "../helpers/temporary-directory.js";
@@ -168,6 +169,24 @@ describe("generateIndex", () => {
     expect(await readFile(join(directory, "index.html"), "utf8")).toBe("protected");
     expect(await readFile(result.indexPath, "utf8")).toContain('href="article.html"');
     expect(await readFile(join(real, "article.html"), "utf8")).toBe("article");
+  });
+
+  it("anchors the index folder before an asynchronous change of working directory", async () => {
+    const directory = await temporaryDirectory();
+    const other = join(directory, "other");
+    await mkdir(other);
+    await writeFile(join(other, "index.html"), "protected");
+    const cwd = process.cwd();
+    try {
+      process.chdir(directory);
+      const pending = generateIndex(".");
+      process.chdir(other);
+      expect((await pending).indexPath).toBe("index.html");
+    } finally {
+      process.chdir(cwd);
+    }
+    expect(await readFile(join(other, "index.html"), "utf8")).toBe("protected");
+    expect(await readFile(join(directory, "index.html"), "utf8")).toContain("<title>目次</title>");
   });
 
   it("reflects deletions on the next run", async () => {

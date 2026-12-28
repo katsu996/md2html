@@ -8,7 +8,7 @@ interface FootnoteDefinition {
 
 const DEFINITION_PATTERN = /^\[\^([^\]\s]+)\]:[ \t]*([^\n]*)(?:\n|$)/u;
 const CONTINUATION = /^(\n*)(?: {4}|\t)([^\n]*)(?:\n|$)/u;
-const REFERENCE_PATTERN = /^\[\^([^\]\s]+)\]/u;
+export const FOOTNOTE_REFERENCE = /^\[\^([^\]\s]+)\]/u;
 
 /** Number references only when rendered: unused definitions must not create orphan notes. */
 export function createFootnoteExtension() {
@@ -45,7 +45,7 @@ export function createFootnoteExtension() {
     level: "inline",
     tokenizer(this, src): Tokens.Generic | undefined {
       if (this.lexer.state.inLink) return undefined;
-      const match = REFERENCE_PATTERN.exec(src);
+      const match = FOOTNOTE_REFERENCE.exec(src);
       if (!match) return undefined;
       const definition = definitions.get(match[1]!);
       if (!definition) return undefined;

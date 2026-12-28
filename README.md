@@ -246,7 +246,7 @@ pnpm run check:package
 pnpm exec vitest bench --run
 ```
 
-`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballを一時ディレクトリに展開し、CLIのバージョン、ESMとCJSの型チェック・実行（混在時のクラスの同一性を含む）、ブラウザ用バンドルを確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
+`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballを一時ディレクトリに展開し、CLIのバージョン、ESMとCJSの型チェック・実行（混在時のクラスの同一性を含む）、ブラウザ用バンドルと`browser`条件での型解決（Node.js専用APIの除外を含む）を確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
 
 ### リリース失敗時の再開
 

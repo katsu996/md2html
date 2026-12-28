@@ -40,6 +40,16 @@ try {
   }
   for (const file of ["check.mjs", "check.cjs"]) execFileSync(process.execPath, [file], { cwd });
 
+  writeFileSync(join(cwd, "browser.mts"), esm + `
+    const doc: lib.HtmlDocument = lib.convertMdToHtml("# Test");
+    console.log(doc.toString());
+    // @ts-expect-error File conversion is only available in Node.js.
+    lib.convertMarkdownFile;
+    // @ts-expect-error Index generation is only available in Node.js.
+    lib.generateIndex;`);
+  execFileSync(process.execPath, [tsc, "--module", "esnext", "--moduleResolution", "bundler", "--customConditions", "browser",
+    "--target", "es2022", "--strict", "--noEmit", "browser.mts"], { cwd, stdio: "inherit" });
+
   writeFileSync(join(cwd, "browser.mjs"), esm + 'console.log(lib.convertMdToHtml("# Test").toString());');
   const bundle = await Rolldown.rolldown({ cwd, input: "browser.mjs", platform: "browser", onwarn(warning) { throw Error(warning.message); } });
   try {

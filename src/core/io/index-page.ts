@@ -2,10 +2,9 @@ import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 
-import { INDEX_FILE_NAME } from "../../utils/paths.js";
+import { fromDirectory, INDEX_FILE_NAME } from "../../utils/paths.js";
 import { writeFileAtomically } from "../../utils/atomic-write.js";
-import { escapeHtmlAttribute, escapeHtmlText } from "../../utils/escape.js";
-import { HtmlDocument } from "../html-document.js";
+import { buildIndexPageHtml } from "../index-template.js";
 import { Md2HtmlError } from "../conversion/errors.js";
 import { normalizeIndexPageOptions } from "../normalize.js";
 import type {
@@ -16,8 +15,6 @@ import type {
 } from "../types.js";
 
 const HTML_EXTENSION = /\.html$/iu;
-const DEFAULT_INDEX_TITLE = "目次";
-const NO_ENTRIES_TEXT = "HTMLファイルはありません。";
 
 /**
  * Creates or updates the index page (index.html) for the given folder.
@@ -33,7 +30,8 @@ export async function generateIndex(
   }
 
   const normalizedOptions = normalizeIndexPageOptions(options);
-  return writeIndex(await resolveFolder(folderPath), normalizedOptions, folderPath);
+  const directory = await resolveFolder(folderPath);
+  return writeIndex(directory, normalizedOptions, folderPath);
 }
 
 /** Write to the resolved directory, retaining the caller's path for the result. */
@@ -57,7 +55,7 @@ function indexResultPath(folderPath: string, indexPath: string): string {
 
 async function resolveFolder(path: string): Promise<string> {
   try {
-    return await realpath(path);
+    return await realpath(fromDirectory(process.cwd(), path));
   } catch (error) {
     throw new Md2HtmlError("INDEX_GENERATION_FAILED", `Cannot read folder for index generation: ${path}`, error);
   }
@@ -108,35 +106,6 @@ export async function collectIndexEntries(folderPath: string): Promise<IndexPage
   return entries;
 }
 
-/** Builds the self-contained index page HTML from the collected entries. */
-export function buildIndexPageHtml(
-  entries: readonly IndexPageEntry[],
-  options: Readonly<NormalizedIndexPageOptions>
-): string {
-  const title = options.siteTitle ?? DEFAULT_INDEX_TITLE;
-  return HtmlDocument.fromRenderedMarkdown({
-    ...options,
-    bodyHtml: indexBodyHtml(entries, title),
-    title,
-    backLink: false
-  }).toString();
-}
-
-function indexBodyHtml(entries: readonly IndexPageEntry[], title: string): string {
-  const heading = `<h1>${escapeHtmlText(title)}</h1>`;
-  if (entries.length === 0) {
-    return `${heading}\n<p class="md2html-index-empty">${NO_ENTRIES_TEXT}</p>`;
-  }
-
-  const items = entries.map((entry) => {
-    const time = entry.createdAt === undefined
-      ? ""
-      : `<time datetime="${escapeHtmlAttribute(formatLocalTimestamp(entry.createdAt, "T"))}">${entry.createdAtText}</time>`;
-    return `  <li><a href="${escapeHtmlAttribute(entry.href)}">${escapeHtmlText(entry.fileName)}</a>${time}</li>`;
-  });
-  return `${heading}\n<ul class="md2html-index">\n${items.join("\n")}\n</ul>`;
-}
-
 async function readCreationTime(path: string): Promise<Date | undefined> {
   try {
     const stats = await stat(path);
@@ -146,8 +115,8 @@ async function readCreationTime(path: string): Promise<Date | undefined> {
   }
 }
 
-function formatLocalTimestamp(date: Date, separator = " "): string {
-  return `${pad(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}${separator}${pad(date.getHours())}:${pad(date.getMinutes())}`;
+function formatLocalTimestamp(date: Date): string {
+  return `${pad(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 async function resolveRealPath(path: string): Promise<string | undefined> {

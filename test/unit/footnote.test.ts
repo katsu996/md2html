@@ -10,9 +10,7 @@ describe("Footnotes", () => {
     expect(html).toContain(
       '<sup class="md2html-footnote-ref" id="fnref-1"><a href="#fn-1" aria-describedby="fn-1">[1]</a></sup>'
     );
-    const sectionStart = html.indexOf('<section class="md2html-footnotes"');
-    expect(sectionStart).toBeGreaterThan(-1);
-    expect(sectionStart).toBeGreaterThan(html.indexOf("次の段落"));
+    expect(html).toMatch(/次の段落.*<section class="md2html-footnotes"/su);
     expect(html).toContain('<li id="fn-1">');
     expect(html).toContain("注釈テキスト");
     expect(html).toContain('<a class="md2html-footnote-backref" href="#fnref-1" aria-label="脚注1の参照へ戻る">↩</a>');
@@ -23,7 +21,7 @@ describe("Footnotes", () => {
     const html = renderMarkdown("B[^two] A[^one]\n\n[^one]: first\n[^two]: second\n", safeOptions).bodyHtml;
     expect(html).toContain('[2]</a></sup>');
     expect(html).toContain('id="fnref-1"');
-    expect(html.indexOf('<li id="fn-1">')).toBeLessThan(html.indexOf('<li id="fn-2">'));
+    expect(html).toMatch(/<li id="fn-1">\s*<p>second.*<li id="fn-2">\s*<p>first/su);
   });
 
   it("supports multiple references to one footnote", () => {

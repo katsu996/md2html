@@ -1,5 +1,7 @@
 import { Lexer, Tokenizer, type Links, type Tokens } from "marked";
 
+import { inlineTextPrefix } from "./inline-decorations.js";
+
 export class MarkdownTokenizer extends Tokenizer {
   // Marked resets inLink after an image, even when still inside an outer link.
   override link(src: string) {
@@ -23,14 +25,6 @@ export class MarkdownTokenizer extends Tokenizer {
   }
 
   override inlineText(src: string) {
-    // Stop at Marked's own boundaries rather than rescanning the entire paragraph for each token.
-    const next = this.options.breaks
-      ? /([\\<![`*_])|==|\+\+|\^|~|\n/u.exec(src.slice(1))
-      : /([\\<![`*_])|==|\+\+|\^|~/u.exec(src.slice(1));
-    if (!next || next[1]) return super.inlineText(src);
-    let end = next.index + 1;
-    // Leave spaces preceding a soft break for br().
-    if (next[0] === "\n") while (end > 1 && src[end - 1] === " ") end--;
-    return super.inlineText(src.slice(0, end));
+    return super.inlineText(inlineTextPrefix(src, this.options.breaks === true));
   }
 }

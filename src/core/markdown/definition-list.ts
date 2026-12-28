@@ -1,4 +1,4 @@
-import type { Token, TokenizerAndRendererExtension, Tokens } from "marked";
+import { Lexer, type Token, type TokenizerAndRendererExtension, type Tokens } from "marked";
 
 /** One parsed `Term` + `: definition` line pair. */
 export interface DefinitionListEntry {
@@ -6,11 +6,15 @@ export interface DefinitionListEntry {
   definitions: Token[][];
 }
 
-const DEFINITION_LIST_PATTERN = /^([^\n]+)\n((?:[ \t]{0,3}:(?:[ \t][^\n]*)?(?:\n|$))+)/u;
-const DEFINITION_MARKER_PATTERN = /^[ \t]{0,3}:(?:[ \t]|$)/u;
-// A term line must not be another block construct; the extension runs before
-// every built-in block tokenizer, so anything it accepts never reaches them.
-const NON_TERM_PATTERN = /^(?:[ \t]{4}| {0,3}(?:#{1,6}(?:\s|$)|>|```|~~~|[*+-]\s|\d+[.)]\s|<|\[[^\]\n]+\]:|:(?:\s|$)|(?:[-*_][ \t]*){3,}$))/u;
+const DEFINITION_LIST_PATTERN = /^([^\n]+)\n((?: {0,3}:(?:[ \t][^\n]*)?(?:\n|$))+)/u;
+const block = Lexer.rules.block.normal;
+const nonTerms = [block.code, block.heading, block.blockquote, block.fences, block.list, block.hr];
+
+// Extensions run before Marked's block tokenizers. Give existing blocks priority.
+function isDefinitionTerm(line: string): boolean {
+  return line.trim() !== "" && !/^ {0,3}(?:<|\[[^\]]+\]:|:(?:\s|$))/u.test(line)
+    && !nonTerms.some((rule) => rule.test(line));
+}
 
 /**
  * Block extension for definition lists (`Term` followed by `: definition` lines).
@@ -26,23 +30,12 @@ export const definitionListExtension: TokenizerAndRendererExtension = {
   level: "block",
   tokenizer(this, src: string): Tokens.Generic | undefined {
     const match = DEFINITION_LIST_PATTERN.exec(src);
-    if (match === null) {
-      return undefined;
-    }
-    const termText = (match[1] ?? "").trim();
-    if (termText === "" || NON_TERM_PATTERN.test(match[1] ?? "")) {
-      return undefined;
-    }
-    const definitionTexts = (match[2] ?? "")
-      .split("\n")
-      .filter((line) => DEFINITION_MARKER_PATTERN.test(line))
-      .map((line) => line.replace(/^[ \t]{0,3}:[ \t]?/u, "").trim());
-    if (definitionTexts.length === 0) {
-      return undefined;
-    }
+    if (!match || !isDefinitionTerm(match[1]!)) return undefined;
     const entry: DefinitionListEntry = {
-      term: this.lexer.inline(termText),
-      definitions: definitionTexts.map((definition) => this.lexer.inline(definition))
+      term: this.lexer.inline(match[1]!.trim()),
+      definitions: match[2]!.trimEnd().split("\n").map((line) =>
+        this.lexer.inline(line.slice(line.indexOf(":") + 1).trim())
+      )
     };
     return { type: "definitionList", raw: match[0], entry };
   },

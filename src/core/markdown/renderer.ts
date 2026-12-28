@@ -1,12 +1,13 @@
 import { decodeHTMLStrict } from "entities/decode";
-import { Marked, Renderer, type Token, type Tokens } from "marked";
+import { Marked, Renderer, type Tokens } from "marked";
 
+import { createHeadingIdGenerator, extractTitleCandidate, plainTextFromTokens } from "./heading.js";
 import { MarkdownTokenizer } from "./tokenizer.js";
 import { createFootnoteExtension } from "./footnote.js";
 import { definitionListExtension } from "./definition-list.js";
 import { inlineDecorationExtension } from "./inline-decorations.js";
 import { escapeHtmlAttribute, escapeHtmlText } from "../../utils/escape.js";
-import { isAllowedImageUrl, isAllowedLinkUrl } from "../../utils/url.js";
+import { allowedMarkdownUrl } from "../../utils/url.js";
 import type { NormalizedConvertOptions, RawHtmlMode } from "../types.js";
 
 /**
@@ -18,21 +19,6 @@ import type { NormalizedConvertOptions, RawHtmlMode } from "../types.js";
 export interface MarkdownRenderResult {
   bodyHtml: string;
   titleCandidate: string | undefined;
-}
-
-function createHeadingIdGenerator(rawHtml: RawHtmlMode) {
-  const headingIds = new Set<string>();
-  const nextSuffix = new Map<string, number>();
-  return (tokens: Token[]) => {
-    const text = plainTextFromTokens(tokens, rawHtml).trim().replace(/\s+/gu, "-") || "heading";
-    const base = /^(?:md2html-|fn(?:ref)?-\d)/u.test(text) ? `heading-${text}` : text;
-    let id = base;
-    let suffix = nextSuffix.get(base) ?? 2;
-    while (headingIds.has(id)) id = `${base}-${suffix++}`;
-    nextSuffix.set(base, suffix);
-    headingIds.add(id);
-    return id;
-  };
 }
 
 function titleAttribute(title: string | null | undefined): string {
@@ -53,15 +39,15 @@ function createRenderer(rawHtml: RawHtmlMode): Renderer {
 
   renderer.link = function ({ href, title, tokens }: Tokens.Link): string {
     const content = this.parser.parseInline(tokens);
-    const url = decodeHTMLStrict(href);
-    if (!isAllowedLinkUrl(url)) return content;
+    const url = allowedMarkdownUrl(href, "link");
+    if (url === undefined) return content;
     return `<a href="${escapeHtmlAttribute(url)}"${titleAttribute(title)}>${content}</a>`;
   };
 
   renderer.image = ({ href, title, tokens }: Tokens.Image): string => {
-    const url = decodeHTMLStrict(href);
+    const url = allowedMarkdownUrl(href, "image");
     const alt = plainTextFromTokens(tokens, rawHtml);
-    if (!isAllowedImageUrl(url)) return escapeHtmlText(alt);
+    if (url === undefined) return escapeHtmlText(alt);
     return `<img src="${escapeHtmlAttribute(url)}" alt="${escapeHtmlAttribute(alt)}"${titleAttribute(title)}>`;
   };
 
@@ -74,25 +60,14 @@ function createRenderer(rawHtml: RawHtmlMode): Renderer {
     if (info === undefined) {
       return defaultCode.call(this, token);
     }
-    const languageClass = info.language === ""
-      ? ""
-      : ` class="language-${escapeHtmlAttribute(info.language)}"`;
-    const codeText = `${escapeHtmlText(token.text.replace(/\n+$/u, ""))}\n`;
-    return `<figure class="md2html-code-block"><figcaption>${escapeHtmlText(info.title)}</figcaption><pre><code${languageClass}>${codeText}</code></pre></figure>`;
+    const code = defaultCode.call(this, { ...token, lang: info.language });
+    return `<figure class="md2html-code-block"><figcaption>${escapeHtmlText(info.title)}</figcaption>${code.trimEnd()}</figure>`;
   };
 
   renderer.checkbox = ({ checked }: Tokens.Checkbox): string =>
     `<input ${checked ? "checked " : ""}disabled type="checkbox">`;
 
   return renderer;
-}
-
-function extractTitleCandidate(tokens: Token[], rawHtml: RawHtmlMode): string | undefined {
-  for (const token of tokens) {
-    if (token.type !== "heading" || token.depth !== 1 || !token.tokens || /^[*_~]+$/u.test(token.text)) continue;
-    const title = plainTextFromTokens(token.tokens, rawHtml).trim();
-    if (title) return title;
-  }
 }
 
 /** Renders one token stream and derives its first level-one heading title. */
@@ -130,25 +105,4 @@ export function parseCodeInfo(lang: string | undefined): { language: string; tit
     return undefined;
   }
   return { language: match[1] ?? "", title };
-}
-
-/** @internal Converts Marked inline tokens into a title candidate's plain text. */
-export function plainTextFromTokens(tokens: readonly Token[], rawHtml: RawHtmlMode = "escape"): string {
-  return tokens
-    .map((token) => {
-      if (token.type === "br") {
-        return " ";
-      }
-      if (token.type === "html" && rawHtml === "allow") {
-        return /^<br(?:\s|\/?>)/iu.test(token.raw) ? " " : "";
-      }
-      if ("tokens" in token && Array.isArray(token.tokens)) {
-        return plainTextFromTokens(token.tokens, rawHtml);
-      }
-      if ("text" in token && typeof token.text === "string") {
-        return token.type === "text" ? decodeHTMLStrict(token.text) : token.text;
-      }
-      return "";
-    })
-    .join("");
 }
