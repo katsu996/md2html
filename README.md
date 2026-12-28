@@ -96,6 +96,8 @@ console.log(result.entries);    // ファイル名・href・作成日時の一�
 
 目次は出力先フォルダ直下に実在する`.html`（`index.html`自身を除く）をファイル名昇順で掲載し、エントリにはリンクとローカル時刻の作成日時（`YYYY-MM-DD HH:mm`）を表示します。手作業で作成したHTMLや対応するMarkdownを持たないHTMLも掲載対象です。詳細は[目次機能の要件定義](docs/INDEX_REQUIREMENTS.md)と[詳細設計](docs/INDEX_DESIGN.md)を参照してください。
 
+同じライブラリインスタンスで同じ出力フォルダに対して `convertMarkdownFile()`（`index: true`）と `generateIndex()` を並行実行した場合、目次の収集から保存までは順番に実行します。別プロセスのCLIやワーカー間では共有されないため、同じフォルダへの `--index` 付き変換は逐次実行してください。記事を並行生成した場合は、すべての処理が終わってから `generateIndex()` を一度実行すると、最終状態が目次に反映されます。`index: false` で生成した記事には「目次へ戻る」リンクは付きません。
+
 ## CLI
 
 ```text

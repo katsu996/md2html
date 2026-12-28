@@ -1,12 +1,15 @@
-import { access, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { buildIndexPageHtml } from "../../src/core/index-template.js";
-import { collectIndexEntries, generateIndex } from "../../src/core/io/index-page.js";
+import { collectIndexEntries, generateIndex, writeIndex } from "../../src/core/io/index-page.js";
+import { atomicWriteOperations } from "../../src/utils/atomic-write.js";
 import { Md2HtmlError } from "../../src/core/conversion/errors.js";
 import type { IndexPageEntry, NormalizedIndexPageOptions } from "../../src/core/types.js";
 import { temporaryDirectory } from "../helpers/temporary-directory.js";
+
+vi.mock("node:fs/promises", { spy: true });
 
 const defaultIndexOptions: NormalizedIndexPageOptions = {
   siteTitle: undefined, lang: "und", defaultCss: false, customCss: []
@@ -83,6 +86,18 @@ describe("index entry collection", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]?.createdAt).toBeInstanceOf(Date);
     expect(entries[0]?.createdAtText).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+  });
+
+  it("uses mtime when birthtime is unavailable and keeps entries when stat fails", async () => {
+    const directory = await temporaryDirectory();
+    const file = join(directory, "article.html");
+    await writeFile(file, "article");
+    const stats = await stat(file);
+    stats.birthtimeMs = 0;
+    stats.mtime = new Date(2020, 0, 1);
+    vi.mocked(stat).mockResolvedValueOnce(stats).mockRejectedValueOnce(new Error("unavailable"));
+    expect((await collectIndexEntries(directory))[0]?.createdAt).toEqual(stats.mtime);
+    expect(await collectIndexEntries(directory)).toEqual([entry("article.html")]);
   });
 
   it("rejects a missing folder with INDEX_GENERATION_FAILED", async () => {
@@ -187,6 +202,25 @@ describe("generateIndex", () => {
     }
     expect(await readFile(join(other, "index.html"), "utf8")).toBe("protected");
     expect(await readFile(join(directory, "index.html"), "utf8")).toContain("<title>目次</title>");
+  });
+
+  it.each([false, true])("collects again after the preceding publication (failure: %s)", async (fail) => {
+    const directory = await temporaryDirectory();
+    const update = () => writeIndex(directory, defaultIndexOptions, directory);
+    const publish = atomicWriteOperations.rename;
+    const rename = vi.spyOn(atomicWriteOperations, "rename").mockImplementationOnce(async (from, to) => {
+      await writeFile(join(directory, "late.html"), "article");
+      if (fail) throw new Error("busy");
+      await publish(from, to);
+    });
+    try {
+      const [first, second] = await Promise.allSettled([update(), update()]);
+      expect(first.status).toBe(fail ? "rejected" : "fulfilled");
+      expect(second).toMatchObject({ status: "fulfilled", value: { entries: [{ fileName: "late.html" }] } });
+      expect(await readFile(join(directory, "index.html"), "utf8")).toContain('href="late.html"');
+    } finally {
+      rename.mockRestore();
+    }
   });
 
   it("reflects deletions on the next run", async () => {

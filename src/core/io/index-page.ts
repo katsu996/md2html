@@ -2,7 +2,7 @@ import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 
-import { fromDirectory, INDEX_FILE_NAME } from "../../utils/paths.js";
+import { fromDirectory, INDEX_FILE_NAME, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
 import { writeFileAtomically } from "../../utils/atomic-write.js";
 import { buildIndexPageHtml } from "../index-template.js";
 import { Md2HtmlError } from "../conversion/errors.js";
@@ -34,19 +34,32 @@ export async function generateIndex(
   return writeIndex(directory, normalizedOptions, folderPath);
 }
 
-/** Write to the resolved directory, retaining the caller's path for the result. */
+// Serialize the entire read-modify-write, not just the final rename, per resolved folder.
+const updates = new Map<string, Promise<GenerateIndexResult>>();
+
 export async function writeIndex(
   directory: string,
   normalizedOptions: NormalizedIndexPageOptions,
-  folderPath: string
+  folderPath: string,
+  protectedInputs?: readonly ProtectedInput[]
 ): Promise<GenerateIndexResult> {
-  const entries = await collectIndexEntries(directory);
-  const html = buildIndexPageHtml(entries, normalizedOptions);
-  const indexPath = join(directory, INDEX_FILE_NAME);
+  async function publish() {
+    const entries = await collectIndexEntries(directory);
+    const html = buildIndexPageHtml(entries, normalizedOptions);
+    const indexPath = join(directory, INDEX_FILE_NAME);
+    if (protectedInputs) await prepareOutput(indexPath, false, protectedInputs);
+    await writeFileAtomically({ outputPath: indexPath, content: html, force: true });
+    return { indexPath: indexResultPath(folderPath, indexPath), entries };
+  }
 
-  await writeFileAtomically({ outputPath: indexPath, content: html, force: true });
-
-  return { indexPath: indexResultPath(folderPath, indexPath), entries };
+  const previous = updates.get(directory);
+  const pending = previous ? previous.then(publish, publish) : publish();
+  updates.set(directory, pending);
+  try {
+    return await pending;
+  } finally {
+    if (updates.get(directory) === pending) updates.delete(directory);
+  }
 }
 
 function indexResultPath(folderPath: string, indexPath: string): string {

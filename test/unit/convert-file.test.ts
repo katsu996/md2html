@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { Md2HtmlError } from "../../src/core/conversion/errors.js";
+import { atomicWriteOperations } from "../../src/utils/atomic-write.js";
 import * as indexPage from "../../src/core/io/index-page.js";
 import { convertMarkdownFile } from "../../src/core/io/convert-file.js";
 import { temporaryDirectory } from "../helpers/temporary-directory.js";
@@ -148,6 +149,26 @@ describe("convertMarkdownFile", () => {
       });
     } finally {
       write.mockRestore();
+    }
+  });
+
+  it("rechecks protected inputs when the article has been saved but the index is pending", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, "article.md");
+    const index = join(directory, "index.html");
+    await writeFile(input, "# Title");
+    const publish = atomicWriteOperations.link;
+    const link = vi.spyOn(atomicWriteOperations, "link").mockImplementationOnce(async (from, to) => {
+      await publish(from, to);
+      await symlink(input, index);
+    });
+    try {
+      await expect(convertMarkdownFile(input, { index: true })).rejects.toMatchObject({
+        code: "INVALID_OPTION", message: expect.stringContaining("Article written")
+      });
+      expect(await readFile(index, "utf8")).toBe("# Title");
+    } finally {
+      link.mockRestore();
     }
   });
 
