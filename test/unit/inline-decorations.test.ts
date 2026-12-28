@@ -47,6 +47,9 @@ describe("Inline decorations", () => {
     ['==[a==b](url "A==B")==', '<mark><a href="url" title="A==B">a==b</a></mark>'],
     ["==![pic](?id=YQ==)==", '<mark><img src="?id=YQ==" alt="pic"></mark>'],
     ["==[a](one)==[b](two)", '<mark><a href="one">a</a></mark><a href="two">b</a>'],
+    ["==[![a](img)](?id=YQ==)==", '<mark><a href="?id=YQ=="><img src="img" alt="a"></a></mark>'],
+    ["==[a](?x=(a(b))==)==", '<mark><a href="?x=(a(b))==">a</a></mark>'],
+    ['==[doc](a "a)==b")==', '<mark><a href="a" title="a)==b">doc</a></mark>'],
     ["==<https://example.org/?q=a==>==", '<mark><a href="https://example.org/?q=a==">https://example.org/?q=a==</a></mark>'],
     ["==a \\== b==", "<mark>a == b</mark>"],
     ["==a\nb==", "==a\nb=="],
@@ -57,8 +60,9 @@ describe("Inline decorations", () => {
   });
 
   it("skips reference links and footnotes when finding closing markers", () => {
-    const html = renderMarkdown("==[a][b==c]== ^a[^b]^\n\n[b==c]: /doc\n\n[^b]: note", safeOptions).bodyHtml;
+    const html = renderMarkdown("==[a][b==c]== ==[b==c]== ^a[^b]^\n\n[b==c]: /doc\n\n[^b]: note", safeOptions).bodyHtml;
     expect(html).toContain('<mark><a href="/doc">a</a></mark>');
+    expect(html).toContain('<mark><a href="/doc">b==c</a></mark>');
     expect(html).toContain('<sup>a<sup class="md2html-footnote-ref"');
     expect(html).toContain("</a></sup></sup>");
     expect(html).toContain("<p>note ");

@@ -1,4 +1,4 @@
-import { Lexer, type TokenizerAndRendererExtension, type Tokens } from "marked";
+import { Lexer, type Links, type TokenizerAndRendererExtension, type Tokens } from "marked";
 
 import { FOOTNOTE_REFERENCE } from "./footnote.js";
 
@@ -24,24 +24,27 @@ export function inlineTextPrefix(src: string, breaks: boolean): string {
 }
 
 const inline = Lexer.rules.inline.normal;
-// Marked's mask stops at the matching parenthesis, including for adjacent links.
-const link = new RegExp(`^(?:${inline.blockSkip.source})`);
 
-function nestedInline(src: string) {
-  if (src[0] === "`") return inline.code.exec(src);
-  if (src[0] === "<") return inline.autolink.exec(src) ?? inline.tag.exec(src);
-  return link.exec(src) ?? inline.reflink.exec(src) ?? FOOTNOTE_REFERENCE.exec(src);
+function nestedInline(src: string, links: Links): string | undefined {
+  if (src[0] === "`") return inline.code.exec(src)?.[0];
+  if (src[0] === "<") return (inline.autolink.exec(src) ?? inline.tag.exec(src))?.[0];
+
+  // Use Marked's balanced link parser without changing the active lexer's inLink state.
+  const probe = new Lexer({}).options.tokenizer!;
+  const token = probe.link(src) ?? probe.reflink(src, links);
+  if (token && token.type !== "text") return token.raw;
+  return FOOTNOTE_REFERENCE.exec(src)?.[0];
 }
 
-function closingDelimiter(src: string, delimiter: string): number | undefined {
+function closingDelimiter(src: string, delimiter: string, links: Links): number | undefined {
   for (let i = delimiter.length; i < src.length && src[i] !== "\n"; i++) {
     if (src[i] === "\\" && src[i + 1] !== "\n") {
       i++;
     } else if (src[i] === "`" || src[i] === "[" || src[i] === "<") {
-      const nested = nestedInline(src.slice(i));
+      const nested = nestedInline(src.slice(i), links);
       if (nested) {
-        if (nested[0].includes("\n")) return undefined;
-        i += nested[0].length - 1;
+        if (nested.includes("\n")) return undefined;
+        i += nested.length - 1;
       } else if (src[i] === "`") {
         while (src[i + 1] === "`") i++;
       }
@@ -62,7 +65,7 @@ export const inlineDecorationExtension: TokenizerAndRendererExtension = {
     if (marker === "^" && previous.endsWith("[")) return undefined;
     if (marker === "+" && /\w$/u.test(previous)) return undefined;
     if (marker === "~" && (src.startsWith("~~") || previous.endsWith("~"))) return undefined;
-    const end = closingDelimiter(src, rule.delimiter);
+    const end = closingDelimiter(src, rule.delimiter, this.lexer.tokens.links);
     if (end === undefined || end === rule.delimiter.length) return undefined;
     const content = src.slice(rule.delimiter.length, end);
     if (marker === "+" && content.trim() !== content) return undefined;

@@ -30,7 +30,7 @@ export async function generateIndex(
   }
 
   const normalizedOptions = normalizeIndexPageOptions(options);
-  const directory = await resolveFolder(fromDirectory(process.cwd(), folderPath));
+  const directory = await resolveFolder(folderPath);
   return writeIndex(directory, normalizedOptions, folderPath);
 }
 
@@ -55,7 +55,7 @@ function indexResultPath(folderPath: string, indexPath: string): string {
 
 async function resolveFolder(path: string): Promise<string> {
   try {
-    return await realpath(path);
+    return await realpath(fromDirectory(process.cwd(), path));
   } catch (error) {
     throw new Md2HtmlError("INDEX_GENERATION_FAILED", `Cannot read folder for index generation: ${path}`, error);
   }
