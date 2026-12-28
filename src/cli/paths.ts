@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
 
+import type { FileDestination } from "../core/io/convert-file.js";
 import { defaultOutputPath, fromDirectory, prepareOutput, type ProtectedInput } from "../utils/paths.js";
 import type { EffectiveCliRunArguments } from "./config.js";
-import { CliUsageError } from "./errors.js";
 
 type InputPlan =
   | { stdin: true; inputPath: undefined }
@@ -10,7 +10,7 @@ type InputPlan =
 
 type OutputPlan =
   | { stdout: true }
-  | { stdout: false; outputPath: string; outputDisplayName: string; protectedInputs: ProtectedInput[] };
+  | ({ stdout: false } & FileDestination);
 
 export type PathPlan = InputPlan & OutputPlan & {
   inputDisplayName: string;
@@ -22,13 +22,6 @@ export async function resolvePathPlan(
   args: EffectiveCliRunArguments,
   workingDirectory = process.cwd()
 ): Promise<PathPlan> {
-  if (args.output !== undefined && args.stdout) {
-    throw new CliUsageError("--output and --stdout cannot be used together.");
-  }
-  if (args.index && args.stdout) {
-    throw new CliUsageError("--index cannot be used with --stdout.");
-  }
-
   const baseDirectory = resolve(workingDirectory);
   const input: InputPlan = args.input === "-"
     ? { stdin: true, inputPath: undefined }
@@ -39,14 +32,7 @@ export async function resolvePathPlan(
   const common = { ...input, inputDisplayName: args.input, cssFiles };
   if (args.stdout) return { ...common, stdout: true };
 
-  let output: string;
-  if (args.output !== undefined) {
-    output = fromDirectory(baseDirectory, args.output);
-  } else if (input.stdin) {
-    throw new CliUsageError("Standard input requires --stdout or --output.");
-  } else {
-    output = defaultOutputPath(input.inputPath);
-  }
+  const output = fromDirectory(baseDirectory, args.output ?? defaultOutputPath(args.input));
 
   const protectedInputs: ProtectedInput[] = [];
   if (!input.stdin) protectedInputs.push({ path: input.inputPath, displayName: args.input, kind: "input" });

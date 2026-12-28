@@ -15,12 +15,12 @@ describe("CLI argument parsing", () => {
   it("parses every option, aliases, and repeated CSS in order", () => {
     expect(parseCliArguments([
       "input.md", "-o", "out.html", "--css", "first.css", "--css", "second.css", "--title", "T",
-      "--lang", "ja", "--no-default-css", "--allow-html", "--stdout", "--index", "--site-title", "Site", "-f"
+      "--lang", "ja", "--no-default-css", "--allow-html", "--index", "--site-title", "Site", "-f"
     ])).toEqual({
       kind: "run",
       value: {
         input: "input.md", output: "out.html", css: ["first.css", "second.css"], title: "T", lang: "ja",
-        defaultCss: false, allowHtml: true, index: true, siteTitle: "Site", stdout: true, force: true,
+        defaultCss: false, allowHtml: true, index: true, siteTitle: "Site", stdout: false, force: true,
         config: undefined, searchConfig: true
       }
     });
@@ -59,6 +59,9 @@ describe("CLI argument parsing", () => {
     [["one.md", "two.md"], "Only one input"],
     [["--unknown", "one.md"], "Unknown option"],
     [["--output"], "argument missing"],
+    [["-"], "Standard input requires"],
+    [["-", "--stdout", "-o", "out.html"], "--output and --stdout"],
+    [["one.md", "--stdout", "--index"], "--index cannot be used"],
     [["one.md", "--config", "a.json", "--no-config"], "cannot be used together"],
     [["one.md", "--default-css", "--no-default-css"], "cannot be used together"],
     [["one.md", "--allow-html", "--no-allow-html"], "cannot be used together"]
@@ -74,17 +77,6 @@ describe("CLI path policy", () => {
     expect(defaultOutputPath("file.test.md")).toBe("file.test.html");
     expect(defaultOutputPath("file")).toBe("file.html");
     expect(inputBasenameWithoutExtension("/tmp/日本語 file.test.md")).toBe("日本語 file.test");
-  });
-
-  it("enforces stdin and output/stdout combinations", async () => {
-    const base = {
-      input: "-", output: undefined, css: [], title: undefined, lang: undefined, defaultCss: true,
-      allowHtml: false, index: false, siteTitle: undefined, stdout: false, force: false, cssBaseDirectory: process.cwd(), configPath: undefined
-    };
-    await expect(resolvePathPlan(base)).rejects.toThrow("Standard input requires");
-    await expect(resolvePathPlan({ ...base, output: "out.html", stdout: true })).rejects.toThrow(
-      "cannot be used together"
-    );
   });
 
   it("resolves relative paths and blocks lexical aliases of Markdown and CSS inputs", async () => {

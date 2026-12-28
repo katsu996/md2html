@@ -101,6 +101,39 @@ describe("CLI configuration", () => {
     expect(missing.stderr()).toContain("Cannot read configuration file");
   });
 
+  it("validates the output mode before reading a configuration file", async () => {
+    const result = memoryIo();
+    expect(await runCli(["-", "--stdout", "--index", "--config", "missing.json"], result.io)).toBe(2);
+    expect(result.stderr()).toContain("--index cannot be used with --stdout");
+  });
+
+  it("skips a package without settings and reads the first standalone config", async () => {
+    const directory = await temporaryDirectory();
+    await writeFile(join(directory, "package.json"), "{}");
+    await writeFile(join(directory, ".md2htmlrc"), '\uFEFF{"title":"First"}');
+    await writeFile(join(directory, ".md2htmlrc.json"), "invalid");
+    const result = memoryIo("# Test");
+    expect(await runCli(["-", "--stdout"], result.io, directory)).toBe(0);
+    expect(result.stdout()).toContain("<title>First</title>");
+  });
+
+  it.each([
+    ["{", "Invalid JSON"],
+    ["[]", "JSON object"],
+    ['{"css":[null]}', '"css"'],
+    ['{"title":42}', '"title"'],
+    ['{"lang":"bad tag"}', '"lang"'],
+    ['{"allowHtml":"false"}', '"allowHtml"']
+  ])("reports invalid config %s with its path", async (source, message) => {
+    const directory = await temporaryDirectory();
+    await writeFile(join(directory, ".md2htmlrc"), source);
+    const result = memoryIo();
+    expect(await runCli(["-", "--stdout"], result.io, directory)).toBe(2);
+    expect(result.stderr()).toContain(message);
+    expect(result.stderr()).toContain(".md2htmlrc");
+    expect(result.stdout()).toBe("");
+  });
+
   it("rejects an explicit package.json without an md2html property", async () => {
     const directory = await temporaryDirectory();
     await writeFile(join(directory, "package.json"), "{}", "utf8");
