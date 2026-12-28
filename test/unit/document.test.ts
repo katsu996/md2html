@@ -26,7 +26,7 @@ describe("HtmlDocument and complete HTML template", () => {
     expect(html).toContain('<html lang="ja-JP" data-md2html-theme="auto">');
     expect(html).toContain("<title>A &amp; &lt;B&gt;</title>");
     expect(html).toContain('<style id="md2html-default-css">');
-    expect(html.indexOf("p { color: green; }")).toBeLessThan(html.indexOf("p { color: red; }"));
+    expect(html).toMatch(/p \{ color: green; \}.*p \{ color: red; \}/su);
     expect(html).toContain("x <\\/style> y");
     expect(html).not.toContain("x </StYlE> y");
   });
@@ -85,18 +85,16 @@ describe("HtmlDocument and complete HTML template", () => {
 
   it("orders viewport, color-scheme, title, styles in head and button, article, script in body", () => {
     const html = convertMdToHtml("plain text").toString();
-    const viewport = html.indexOf('name="viewport"');
-    const colorScheme = html.indexOf('name="color-scheme"');
-    const title = html.indexOf("<title>");
-    const defaultCss = html.indexOf('id="md2html-default-css"');
-    const button = html.indexOf('id="md2html-theme-toggle"');
-    const article = html.indexOf('<article class="md2html">');
-    const script = html.indexOf('id="md2html-theme-script"');
-    expect(viewport).toBeLessThan(colorScheme);
-    expect(colorScheme).toBeLessThan(title);
-    expect(title).toBeLessThan(defaultCss);
-    expect(button).toBeLessThan(article);
-    expect(article).toBeLessThan(script);
+    const elements = [
+      'name="viewport"', 'name="color-scheme"', "<title>", 'id="md2html-default-css"',
+      'id="md2html-theme-toggle"', '<article class="md2html">', 'id="md2html-theme-script"'
+    ];
+    let previous = -1;
+    for (const element of elements) {
+      const position = html.indexOf(element);
+      expect(position, element).toBeGreaterThan(previous);
+      previous = position;
+    }
   });
 
   it("never interpolates user input into the control script", () => {
@@ -106,6 +104,7 @@ describe("HtmlDocument and complete HTML template", () => {
       customCss: "SECRET_CSS"
     }).toString();
     const scriptStart = html.indexOf('id="md2html-theme-script"');
+    expect(scriptStart).toBeGreaterThanOrEqual(0);
     const script = html.slice(scriptStart);
     expect(script).not.toContain("UNIQUE_MARKER");
     expect(script).not.toContain("SECRET_TITLE");
@@ -129,6 +128,7 @@ describe("HtmlDocument and complete HTML template", () => {
   it("keeps the control script free of forbidden runtime APIs", () => {
     const html = convertMdToHtml("plain text").toString();
     const scriptStart = html.indexOf('id="md2html-theme-script"');
+    expect(scriptStart).toBeGreaterThanOrEqual(0);
     const script = html.slice(scriptStart);
     expect(script).not.toMatch(/eval\s*\(/iu);
     expect(script).not.toMatch(/\bFunction\s*\(/iu);

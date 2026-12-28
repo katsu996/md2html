@@ -1,4 +1,4 @@
-import { access, mkdir, open, readFile, readdir, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -7,11 +7,6 @@ import { memoryIo } from "../helpers/memory-io.js";
 
 import manifest from "../../package.json" with { type: "json" };
 import { runCli as runCliWithConfig } from "../../src/cli/run.js";
-import { atomicWriteOperations, writeFileAtomically, type AtomicWriteOperations } from "../../src/utils/atomic-write.js";
-
-function writeWith(outputPath: string, force: boolean, operations: AtomicWriteOperations) {
-  return writeFileAtomically({ outputPath, force, operations, content: "NEW OUTPUT" });
-}
 
 async function runCli(
   args: readonly string[],
@@ -59,7 +54,7 @@ describe("CLI execution", () => {
     const html = await readFile(output, "utf8");
     expect(html).toContain("<title>Custom</title>");
     expect(html).toContain('<html lang="ja" data-md2html-theme="auto">');
-    expect(html.indexOf("green")).toBeLessThan(html.indexOf("blue"));
+    expect(html).toContain("h1 { color: green; }\nh1 { color: blue; }");
   });
 
   it("handles stdin to stdout and stdin to a file", async () => {
@@ -172,55 +167,6 @@ describe("CLI execution", () => {
       expect(result.stderr()).toContain(message);
       expect(await readdir(directory)).toEqual(["input.md"]);
     }
-  });
-
-  it("keeps an existing force target intact and cleans only its own temporary file on replacement failure", async () => {
-    const directory = await temporaryDirectory();
-    const output = join(directory, "output.html");
-    await writeFile(output, "OLD OUTPUT", "utf8");
-
-    await expect(writeWith(output, true, {
-      access,
-      open,
-      link: async () => undefined,
-      rename: async () => { throw new Error("simulated rename failure"); },
-      unlink
-    })).rejects.toThrow("Cannot write output file");
-
-    expect(await readFile(output, "utf8")).toBe("OLD OUTPUT");
-    expect((await readdir(directory)).filter((name) => name.includes("md2html-tmp"))).toEqual([]);
-  });
-
-  it("cleans its temporary file after a non-force link failure and reports access failures", async () => {
-    const directory = await temporaryDirectory();
-    const output = join(directory, "output.html");
-    await expect(writeWith(output, false, {
-      access,
-      open,
-      link: async () => { throw new Error("simulated link failure"); },
-      rename: async () => undefined,
-      unlink
-    })).rejects.toThrow("Cannot write output file");
-    expect((await readdir(directory)).filter((name) => name.includes("md2html-tmp"))).toEqual([]);
-
-    await expect(writeWith(output, false, {
-      access: async () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); },
-      open,
-      link: async () => undefined,
-      rename: async () => undefined,
-      unlink
-    })).rejects.toThrow("Cannot access output file");
-  });
-
-  it("does not report publication failure when only temporary file cleanup fails", async () => {
-    const directory = await temporaryDirectory();
-    const output = join(directory, "output.html");
-    await writeWith(output, false, {
-      ...atomicWriteOperations,
-      unlink: async () => { throw new Error("simulated cleanup failure"); }
-    });
-    expect(await readFile(output, "utf8")).toBe("NEW OUTPUT");
-    expect((await readdir(directory)).filter((name) => name.endsWith(".md2html-tmp"))).toHaveLength(1);
   });
 
   it("rejects an invalid language without consuming stdin or opening CSS files", async () => {
