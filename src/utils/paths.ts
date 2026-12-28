@@ -6,6 +6,7 @@ import { Md2HtmlError } from "../core/conversion/errors.js";
 import { isNodeErrorWithCode } from "./atomic-write.js";
 
 export const INDEX_FILE_NAME = "index.html";
+export const HTML_EXTENSION = /\.html$/iu;
 
 /** Inspect path components without collapsing symlink/.. or treating POSIX backslashes as separators. */
 export function pathSegments(path: string): string[] {
@@ -65,6 +66,9 @@ async function resolveDestinations(output: string, index: boolean) {
     const name = pathSegments(output).at(-1);
     if (!name || name === "." || name === "..") {
       throw new Md2HtmlError("INVALID_OPTION", "Output must be a file path.");
+    }
+    if (index && !HTML_EXTENSION.test(name)) {
+      throw new Md2HtmlError("INVALID_OPTION", "Output must have a .html extension when index generation is enabled.");
     }
     const directory = await realpath(dirname(output));
     const target = join(directory, name);

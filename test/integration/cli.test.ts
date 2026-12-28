@@ -364,6 +364,18 @@ describe("CLI index generation", () => {
     expect(await readFile(join(directory, "index.html"), "utf8")).toBe(indexBefore);
   });
 
+  it("rejects an unlistable index output before consuming stdin or overwriting files", async () => {
+    const directory = await temporaryDirectory();
+    const output = join(directory, "article.htm");
+    await writeFile(output, "original");
+    const result = memoryIo("# New");
+    expect(await runCli(["-", "-o", output, "--force", "--index"], result.io)).toBe(2);
+    expect(result.stderr()).toContain(".html");
+    expect((await result.io.stdin.next()).done).toBe(false);
+    expect(await readFile(output, "utf8")).toBe("original");
+    expect(await readdir(directory)).toEqual(["article.htm"]);
+  });
+
   it("rejects --index with --stdout", async () => {
     const directory = await temporaryDirectory();
     const input = join(directory, "a.md");

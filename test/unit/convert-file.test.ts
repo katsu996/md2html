@@ -1,12 +1,13 @@
-import { access, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
+import { access, link, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { Md2HtmlError } from "../../src/core/conversion/errors.js";
-import { atomicWriteOperations } from "../../src/utils/atomic-write.js";
 import * as indexPage from "../../src/core/io/index-page.js";
 import { convertMarkdownFile } from "../../src/core/io/convert-file.js";
 import { temporaryDirectory } from "../helpers/temporary-directory.js";
+
+vi.mock("node:fs/promises", { spy: true });
 
 describe("convertMarkdownFile", () => {
   it("writes the default output beside the input with a .html extension", async () => {
@@ -119,6 +120,19 @@ describe("convertMarkdownFile", () => {
     await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  it("requires a listed extension only when generating the index", async () => {
+    const directory = await temporaryDirectory();
+    const input = join(directory, "report.md");
+    const output = join(directory, "article.htm");
+    await writeFile(input, "# Report");
+    await expect(convertMarkdownFile(input, { output, index: true })).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    expect(await readdir(directory)).toEqual(["report.md"]);
+    await convertMarkdownFile(input, { output });
+    expect(await readFile(output, "utf8")).toContain("<title>Report</title>");
+    const result = await convertMarkdownFile(input, { output: join(directory, "article.HTML"), index: true });
+    expect(result.index?.entries.map((entry) => entry.fileName)).toEqual(["article.HTML"]);
+  });
+
   it("does not replace the article when index.html is a directory", async () => {
     const directory = await temporaryDirectory();
     const input = join(directory, "article.md");
@@ -157,9 +171,8 @@ describe("convertMarkdownFile", () => {
     const input = join(directory, "article.md");
     const index = join(directory, "index.html");
     await writeFile(input, "# Title");
-    const publish = atomicWriteOperations.link;
-    const link = vi.spyOn(atomicWriteOperations, "link").mockImplementationOnce(async (from, to) => {
-      await publish(from, to);
+    const publish = vi.mocked(link).mockImplementationOnce(async (from, to) => {
+      await link(from, to);
       await symlink(input, index);
     });
     try {
@@ -168,7 +181,7 @@ describe("convertMarkdownFile", () => {
       });
       expect(await readFile(index, "utf8")).toBe("# Title");
     } finally {
-      link.mockRestore();
+      publish.mockReset();
     }
   });
 
@@ -198,14 +211,17 @@ describe("convertMarkdownFile", () => {
     }
   });
 
-  it("uses the same physical directory for article and index through symlink/..", async () => {
+  it("uses the same physical directory for article and index through a directory link", async () => {
     const directory = await temporaryDirectory();
     const input = join(directory, "article.md");
     await writeFile(input, "# Article");
     await mkdir(join(directory, "real", "child"), { recursive: true });
-    await symlink(join(directory, "real", "child"), join(directory, "link"), "dir");
+    // Windows collapses .. before following a directory link; POSIX resolves it afterwards.
+    const windows = process.platform === "win32";
+    await symlink(join(directory, "real", windows ? "." : "child"), join(directory, "link"), "dir");
     await writeFile(join(directory, "index.html"), "original");
-    const result = await convertMarkdownFile(input, { output: `${directory}/link/../a.html`, index: true });
+    const output = windows ? join(directory, "link", "a.html") : `${directory}/link/../a.html`;
+    const result = await convertMarkdownFile(input, { output, index: true });
     expect(await readFile(join(directory, "index.html"), "utf8")).toBe("original");
     expect(await readFile(join(directory, "real", "index.html"), "utf8")).toContain('href="a.html"');
     expect(result.index?.entries[0]?.createdAt).toBeInstanceOf(Date);

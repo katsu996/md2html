@@ -84,7 +84,7 @@ export interface ConvertMarkdownFileOptions extends ConvertOptions {
   output?: string;
   /** Whether an existing output HTML may be overwritten. Defaults to false. Never applies to the index. */
   force?: boolean;
-  /** Whether to regenerate the index after a successful conversion. Defaults to false. */
+  /** Regenerate the index after conversion. Requires a .html output (case-insensitive). Defaults to false. */
   index?: boolean;
   /** Title for the generated index page when index is enabled. */
   siteTitle?: string;
