@@ -74,6 +74,27 @@ describe("Inline decorations", () => {
     expect(html).toContain("<sub>sub</sub>");
   });
 
+  it.each(["~/work に保存。", "値は ~10 を想定。"])("keeps a literal tilde before strikethrough: %s", (text) => {
+    expect(renderMarkdown(`${text}~~旧案~~ H~2~O`, safeOptions).bodyHtml)
+      .toBe(`<p>${text}<del>旧案</del> H<sub>2</sub>O</p>\n`);
+  });
+
+  it("preserves decorations after URLs, email addresses and hard breaks", () => {
+    const text = "https://example.org a@example.org  \n".repeat(1000);
+    const html = renderMarkdown(`${text}==end==`, safeOptions).bodyHtml;
+    expect(html.match(/<br>/gu)).toHaveLength(1000);
+    expect(html.match(/<a href=/gu)).toHaveLength(2000);
+    expect(html).toContain("<mark>end</mark>");
+  });
+
+  it.each(["WWW.EXAMPLE.ORG", "@user", "https://example.org", "www.example.org", "a@example.org"])(
+    "keeps decorations after a possible autolink %s with and without GFM", (prefix) => {
+      for (const gfm of [true, false]) {
+        expect(renderMarkdown(`See ${prefix} ==end==`, { ...safeOptions, gfm }).bodyHtml).toContain("<mark>end</mark>");
+      }
+    }
+  );
+
   it("keeps emphasis working alongside decorations", () => {
     const html = renderMarkdown("*em* _em2_ ==mark==\n", safeOptions).bodyHtml;
     expect(html).toContain("<em>em</em>");

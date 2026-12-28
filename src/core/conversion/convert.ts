@@ -18,8 +18,10 @@ export function convertMarkdown(
 ): HtmlDocument {
   try {
     const { bodyHtml, titleCandidate } = renderMarkdown(markdown, options);
-    return HtmlDocument.fromRenderedMarkdown({
-      ...options,
+    return HtmlDocument.fromDocumentState({
+      lang: options.lang,
+      defaultCss: options.defaultCss,
+      customCss: options.customCss,
       bodyHtml,
       title: options.title ?? (titleCandidate || fallbackTitle),
       backLink

@@ -7,6 +7,14 @@ for (const count of [1000, 2000, 4000]) {
   bench(`non-GFM soft breaks: ${count} lines`, () => {
     convertMdToHtml(lines, { gfm: false, breaks: true }).toString();
   });
+  const urls = "text https://example.org/ ".repeat(count);
+  bench(`GFM autolinks: ${count}`, () => {
+    convertMdToHtml(urls).toString();
+  });
+  const hardBreaks = "line  \n".repeat(count);
+  bench(`hard breaks: ${count}`, () => {
+    convertMdToHtml(hardBreaks).toString();
+  });
   const markdown = sentence.repeat(count);
   bench(`single paragraph: ${markdown.length} characters`, () => {
     convertMdToHtml(markdown).toString();

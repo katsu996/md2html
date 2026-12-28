@@ -40,7 +40,12 @@ export class MarkdownTokenizer extends Tokenizer {
     return match ? { type: "br", raw: match[0] } : undefined;
   }
 
+  // Single tildes belong to the subscript extension or remain literal.
+  override del(src: string, maskedSrc: string, prevChar?: string) {
+    return src.startsWith("~~") ? super.del(src, maskedSrc, prevChar) : undefined;
+  }
+
   override inlineText(src: string) {
-    return super.inlineText(inlineTextPrefix(src, this.options.breaks === true));
+    return super.inlineText(inlineTextPrefix(src, this.options.gfm === true, this.options.breaks === true));
   }
 }

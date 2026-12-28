@@ -13,7 +13,7 @@ import type { NormalizedConvertOptions, RawHtmlMode } from "../types.js";
 /**
  * Rendered Markdown fragment.
  *
- * Consumed by `convertMarkdown()` via {@link HtmlDocument.fromRenderedMarkdown}
+ * Consumed by `convertMarkdown()` via {@link HtmlDocument.fromDocumentState}
  * to build the final {@link HtmlDocument}.
  */
 export interface MarkdownRenderResult {
@@ -37,11 +37,17 @@ function createRenderer(rawHtml: RawHtmlMode): Renderer {
   renderer.html = ({ text }: Tokens.HTML | Tokens.Tag): string =>
     rawHtml === "allow" ? text : escapeHtmlText(text);
 
+  let insideAnchor = false;
   renderer.link = function ({ href, title, tokens }: Tokens.Link): string {
-    const content = this.parser.parseInline(tokens);
-    const url = allowedMarkdownUrl(href, "link");
-    if (url === undefined) return content;
-    return `<a href="${escapeHtmlAttribute(url)}"${titleAttribute(title)}>${content}</a>`;
+    const url = insideAnchor ? undefined : allowedMarkdownUrl(href, "link");
+    if (url === undefined) return this.parser.parseInline(tokens);
+    insideAnchor = true;
+    try {
+      const content = this.parser.parseInline(tokens);
+      return `<a href="${escapeHtmlAttribute(url)}"${titleAttribute(title)}>${content}</a>`;
+    } finally {
+      insideAnchor = false;
+    }
   };
 
   renderer.image = ({ href, title, tokens }: Tokens.Image): string => {
