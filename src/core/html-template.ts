@@ -1,13 +1,11 @@
 import { DEFAULT_CSS } from "../styles/default-css.js";
 import { escapeHtmlAttribute, escapeHtmlText, escapeStyleRawText } from "../utils/escape.js";
 import { THEME_CONTROL_SCRIPT, THEME_TOGGLE_HTML } from "./theme-control.js";
+import type { NormalizedDocumentOptions } from "./types.js";
 
-export interface DocumentState {
+export interface DocumentState extends NormalizedDocumentOptions {
   readonly bodyHtml: string;
   title: string;
-  lang: string;
-  defaultCss: boolean;
-  customCss: string[];
   readonly backLink: boolean;
 }
 

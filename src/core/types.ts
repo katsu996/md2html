@@ -1,12 +1,18 @@
 /** Controls how raw HTML found in Markdown is rendered. */
 export type RawHtmlMode = "escape" | "allow";
 
-/** Stable options accepted by {@link convertMdToHtml}. */
-export interface ConvertOptions {
-  title?: string;
+interface DocumentOptions {
+  /** Language tag of the document. Defaults to "und". */
   lang?: string;
+  /** Whether the default CSS (including theme switching) is applied. Defaults to true. */
   defaultCss?: boolean;
+  /** Additional CSS applied after the default stylesheet. */
   customCss?: string | readonly string[];
+}
+
+/** Stable options accepted by {@link convertMdToHtml}. */
+export interface ConvertOptions extends DocumentOptions {
+  title?: string;
   rawHtml?: RawHtmlMode;
   gfm?: boolean;
   breaks?: boolean;
@@ -22,7 +28,7 @@ export type Md2HtmlErrorCode =
   | "FILE_WRITE_FAILED"
   | "INDEX_GENERATION_FAILED";
 
-interface NormalizedDocumentOptions {
+export interface NormalizedDocumentOptions {
   lang: string;
   defaultCss: boolean;
   customCss: string[];
@@ -59,15 +65,9 @@ export interface IndexPageEntry {
 }
 
 /** Stable options accepted by {@link generateIndex}. */
-export interface IndexPageOptions {
+export interface IndexPageOptions extends DocumentOptions {
   /** Title and heading of the index page. Defaults to 目次. */
   siteTitle?: string;
-  /** Language tag of the index page. Defaults to "und". */
-  lang?: string;
-  /** Whether the default CSS (including theme switching) is applied. Defaults to true. */
-  defaultCss?: boolean;
-  /** Additional CSS following the same rules as customCss. */
-  customCss?: string | readonly string[];
 }
 
 /** Stable result returned by {@link generateIndex}. */

@@ -1,44 +1,31 @@
+import { decodeHTMLStrict } from "entities/decode";
+
 const URL_SCHEME = /^([A-Za-z][A-Za-z0-9+.-]*):/u;
 
 const LINK_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
 const IMAGE_SCHEMES = new Set(["http", "https"]);
 
-/** Returns whether a Markdown link target may be emitted as an href. */
-export function isAllowedLinkUrl(url: string): boolean {
-  return isAllowedUrl(url, LINK_SCHEMES);
-}
+/** Decode Markdown once for output. Further decoding is only for scheme detection. */
+export function allowedMarkdownUrl(href: string, kind: "link" | "image"): string | undefined {
+  const url = decodeHTMLStrict(href);
+  if (!url || containsWhitespaceOrControl(url)) return undefined;
 
-/** Returns whether a Markdown image target may be emitted as a src. */
-export function isAllowedImageUrl(url: string): boolean {
-  return isAllowedUrl(url, IMAGE_SCHEMES);
-}
-
-function isAllowedUrl(url: string, allowedSchemes: ReadonlySet<string>): boolean {
-  if (url.length === 0 || containsWhitespaceOrControl(url)) {
-    return false;
-  }
-
-  const probe = normalizeUrlForSchemeCheck(url);
-  const match = URL_SCHEME.exec(probe);
-  if (match === null) {
-    return true;
-  }
-
-  const scheme = match[1]?.toLowerCase();
-  return scheme !== undefined && allowedSchemes.has(scheme);
+  const scheme = URL_SCHEME.exec(normalizeUrlForSchemeCheck(url))?.[1]?.toLowerCase();
+  const allowed = kind === "link" ? LINK_SCHEMES : IMAGE_SCHEMES;
+  return scheme === undefined || allowed.has(scheme) ? url : undefined;
 }
 
 function normalizeUrlForSchemeCheck(value: string): string {
   let decoded = value;
   for (let index = 0; index < 4; index += 1) {
-    const entityDecoded = decodeHtmlEntities(decoded);
+    const entityDecoded = decodeSchemeProbeEntities(decoded);
     const percentDecoded = decodePercentEncoded(entityDecoded);
     if (percentDecoded === decoded) {
       break;
     }
     decoded = percentDecoded;
   }
-  return [...decodeHtmlEntities(decoded)].filter((character) => !isWhitespaceOrControl(character)).join("");
+  return [...decodeSchemeProbeEntities(decoded)].filter((character) => !isWhitespaceOrControl(character)).join("");
 }
 
 function decodePercentEncoded(value: string): string {
@@ -49,7 +36,8 @@ function decodePercentEncoded(value: string): string {
   }
 }
 
-function decodeHtmlEntities(value: string): string {
+/** Probe only: also recognize loose references. Never emit this value as the URL. */
+function decodeSchemeProbeEntities(value: string): string {
   return value
     .replace(/&#x([0-9a-f]+);?/giu, (_, hexadecimal: string) =>
       fromCodePointOrReplacement(Number.parseInt(hexadecimal, 16))

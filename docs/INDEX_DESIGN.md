@@ -9,6 +9,7 @@
 
 ## 実装時のファイル保護（以下の当初設計に優先）
 
+- `convertMarkdownFile()`と`generateIndex()`は呼び出し時の作業ディレクトリを基準に、最初の非同期処理より前に相対パスを固定する。`symlink/..`はファイルシステムで解決するまで正規化しない。
 - CLIと`convertMarkdownFile()`は`src/utils/paths.ts`の`prepareOutput()`で出力先の親を`realpath()`で確定し、記事と目次の両方を入力・CSS・使用中の設定ファイルと照合する。既存ファイルはシンボリックリンクをたどり、デバイス番号・ファイル番号で比較する。衝突は記事を書き込む前に`INVALID_OPTION`（CLIでは終了コード2）で拒否する。
 - 記事名が`index.html`と大小文字だけ異なる場合は、未作成でも同じフォルダ内で排他的に作成した一時ファイルで大小文字の区別を判定し、一時ファイルを削除する。大小文字が区別される環境では別ファイルとして扱う。
 - `index.html` が実ディレクトリなら記事の書き込み前に `FILE_WRITE_FAILED` とする。記事の保存後に目次更新が失敗した場合は、保存済み記事のパスをエラーに明記し、既存のエラーコードと原因を維持する。記事はロールバックしない。
@@ -19,9 +20,10 @@
 ```text
 src/
   core/
-    index-page.ts        (新規) 目次収集・目次HTML生成
-    convert-file.ts      (新規) convertMarkdownFile() ファイル変換ユースケース
-    convert.ts           (修正) convertMarkdown() に backLink フラグを追加
+    io/index-page.ts     目次収集・書き込み
+    io/convert-file.ts   convertMarkdownFile() ファイル変換ユースケース
+    index-template.ts    目次HTML生成
+    conversion/convert.ts  convertMarkdown() に backLink フラグを追加
     html-template.ts     (修正) backLink による「目次へ戻る」nav 出力
     html-document.ts     (修正) fromRenderedMarkdown() に backLink を透過
     types.ts             (修正) Md2HtmlErrorCode 拡張、IndexPage* 型定義
@@ -37,7 +39,7 @@ src/
     default-css.ts       (修正) 目次・戻るリンク用の最小スタイル追記
 ```
 
-依存方向: `cli/*` → `core/*` → `utils/*`（現行どおり）。`core/index-page.ts` は `node:fs/promises` に依存する（ブラウザ非対応は現行CLI・ファイルAPIと同じ境界）。
+依存方向: `cli/*` → `core/*` → `utils/*`（現行どおり）。`core/io/index-page.ts` は `node:fs/promises` に依存する（ブラウザ非対応は現行CLI・ファイルAPIと同じ境界）。
 
 ## 2. 公開API設計（検討事項1の解決）
 
@@ -127,7 +129,7 @@ export async function convertMarkdownFile(
 
 1. `folderPath` が非空文字列でなければ `INVALID_ARGUMENT`。
 2. `readdir(folderPath, { withFileTypes: true })` で収集。ENOENT等は `INDEX_GENERATION_FAILED`。
-3. `buildIndexPageHtml()` で目次HTMLを組み立て。
+3. `src/core/index-template.ts` の `buildIndexPageHtml()` で目次HTMLを組み立て。
 4. 既存の原子書き込み（テンポラリファイル→`rename`。`src/utils/atomic-write.ts` に移動した `writeFileAtomically()` を `force: true` 相当で呼ぶ）で `join(folderPath, "index.html")` に上書き。
 5. `GenerateIndexResult` を返す。既存HTMLは一切読み書きしない。
 
@@ -145,7 +147,7 @@ export async function convertMarkdownFile(
 
 ### 3.1 収集
 
-`src/core/index-page.ts` の `collectIndexEntries(folderPath)` が次の規則で収集する。
+`src/core/io/index-page.ts` の `collectIndexEntries(folderPath)` が次の規則で収集する。
 
 | 規則 | 設計 |
 | --- | --- |

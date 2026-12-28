@@ -2,9 +2,10 @@ import { marked, Marked } from "marked";
 import { describe, expect, it } from "vitest";
 
 import { convertMdToHtml } from "../../src/index.js";
-import { parseCodeInfo, plainTextFromTokens, renderMarkdown } from "../../src/core/markdown/renderer.js";
+import { plainTextFromTokens } from "../../src/core/markdown/heading.js";
+import { parseCodeInfo, renderMarkdown } from "../../src/core/markdown/renderer.js";
 import { MarkdownTokenizer } from "../../src/core/markdown/tokenizer.js";
-import { isAllowedImageUrl, isAllowedLinkUrl } from "../../src/utils/url.js";
+import { allowedMarkdownUrl } from "../../src/utils/url.js";
 
 const safeOptions = { rawHtml: "escape" as const, gfm: true, breaks: false };
 
@@ -107,6 +108,13 @@ const answer = 42;
     expect(result.bodyHtml).toContain('id="見出し-2-2"');
     expect(result.bodyHtml).toContain('id="A-&quot;B&quot;"');
     expect(result.bodyHtml).toContain('href="#見出し"');
+  });
+
+  it("keeps empty and reserved headings distinct from generated element IDs", () => {
+    const html = renderMarkdown("#\n# heading\n# fn-1\n# fnref-2\n# md2html-theme-toggle", safeOptions).bodyHtml;
+    for (const id of ["heading", "heading-2", "heading-fn-1", "heading-fnref-2", "heading-md2html-theme-toggle"]) {
+      expect(html).toContain(`id="${id}"`);
+    }
   });
 
   it("escapes block and inline raw HTML by default and only allows it explicitly", () => {
@@ -214,6 +222,11 @@ describe("URL policy", () => {
     ["/relative/path", true],
     ["relative/path", true],
     ["#fragment", true],
+    ["./100%.html", true],
+    ["./sample?value=%26%23x110000%3B", true],
+    ["file&amp;#x3a;path", false],
+    ["data&amp;#58;example", false],
+    ["file&amp;colon;path", false],
     ["javascript:alert(1)", false],
     ["JaVaScRiPt:alert(1)", false],
     [" javaScript:alert(1)", false],
@@ -228,7 +241,7 @@ describe("URL policy", () => {
     ["data:text/html,boom", false],
     ["file:///tmp/secret", false]
   ])("validates link URL %s", (url, allowed) => {
-    expect(isAllowedLinkUrl(url)).toBe(allowed);
+    expect(allowedMarkdownUrl(url, "link")).toBe(allowed ? url : undefined);
   });
 
   it.each([
@@ -241,7 +254,11 @@ describe("URL policy", () => {
     ["data:image/png;base64,aaa", false],
     ["file:///tmp/image.png", false]
   ])("validates image URL %s", (url, allowed) => {
-    expect(isAllowedImageUrl(url)).toBe(allowed);
+    expect(allowedMarkdownUrl(url, "image")).toBe(allowed ? url : undefined);
+  });
+
+  it("does not emit the repeatedly decoded scheme probe as a URL", () => {
+    expect(allowedMarkdownUrl("?q=%252F&amp;name=A&amp;amp;B", "link")).toBe("?q=%252F&name=A&amp;B");
   });
 
   it("degrades unsafe Markdown URLs to their readable text", () => {
