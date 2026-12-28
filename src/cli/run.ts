@@ -70,11 +70,11 @@ export async function runCli(
       io.stdout.write(renderInput(markdown, plan.inputPath, options));
       return 0;
     }
-    // CSS and config aliases can change during an unbounded wait for stdin.
-    if (plan.stdin && plan.protectedInputs.length) {
-      await prepareOutput(plan.outputPath, options.index, plan.protectedInputs);
-    }
-    await writeConvertedFile(markdown, plan.inputPath, plan.outputPath, options, plan.outputDisplayName);
+    // Destinations and input aliases can change during an unbounded wait for stdin.
+    const target = plan.stdin
+      ? await prepareOutput(plan.outputPath, options.index, plan.protectedInputs)
+      : plan.outputPath;
+    await writeConvertedFile(markdown, plan.inputPath, target, options, plan.outputDisplayName);
     return 0;
   } catch (error) {
     const code = exitCodeForError(error);

@@ -229,6 +229,20 @@ describe("CLI index generation", () => {
     expect(await readdir(directory)).toHaveLength(2);
   });
 
+  it("keeps the article if index.html becomes a directory while waiting for stdin", async () => {
+    const directory = await temporaryDirectory();
+    const article = join(directory, "out.html");
+    await writeFile(article, "original");
+    async function* input() {
+      await mkdir(join(directory, "index.html"));
+      yield "# New";
+    }
+    const result = memoryIo();
+    const args = ["-", "--no-config", "-o", "out.html", "--index", "--force"];
+    expect(await runCliWithConfig(args, { ...result.io, stdin: input() }, directory)).toBe(1);
+    expect(await readFile(article, "utf8")).toBe("original");
+  });
+
   it("resolves relative symlink/.. output paths before writing stdin and its index", async () => {
     const directory = await temporaryDirectory();
     const real = join(directory, "real");
