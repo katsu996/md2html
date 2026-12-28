@@ -91,6 +91,25 @@ const answer = 42;
       .toBe("<p>x A &amp; B</p>\n");
   });
 
+  it("matches escaped character references in headings and link destinations", () => {
+    const source = String.raw`# H\&copy;
+
+[移動](#H\&copy;) [参照][ref] ![図](<a \&copy;.png> "\&copy; &amp;")
+
+[ref]: #H\&copy; "\&copy;"`;
+    const { bodyHtml, titleCandidate } = renderMarkdown(source, safeOptions);
+    expect(titleCandidate).toBe("H&copy;");
+    expect(bodyHtml).toContain('id="H&amp;copy;"');
+    expect(bodyHtml).toContain('<a href="#H&amp;copy;">移動</a>');
+    expect(bodyHtml).toContain('<a href="#H&amp;copy;" title="&amp;copy;">参照</a>');
+    expect(bodyHtml).toContain('<img src="a%20&amp;copy;.png" alt="図" title="&amp;copy; &amp;">');
+  });
+
+  it("preserves paired backslashes and still checks escaped URL schemes", () => {
+    const source = String.raw`[a](a\\&copy;\&copy;) [b](javascript\&colon;bad)`;
+    expect(renderMarkdown(source, safeOptions).bodyHtml).toBe('<p><a href="a\\©&amp;copy;">a</a> b</p>\n');
+  });
+
   it("derives a first non-empty H1 candidate from inline tokens", () => {
     expect(renderMarkdown("No title", safeOptions).titleCandidate).toBeUndefined();
     expect(renderMarkdown("# **First** `title`\n# Second", safeOptions).titleCandidate).toBe("First title");

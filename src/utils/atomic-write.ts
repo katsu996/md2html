@@ -1,10 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { access, link, open, rename, unlink } from "node:fs/promises";
+import { link, open, rename, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { Md2HtmlError } from "../core/conversion/errors.js";
-
-export const atomicWriteOperations = { access, open, link, rename, unlink };
 
 export interface AtomicWriteRequest {
   outputPath: string;
@@ -17,15 +15,11 @@ export interface AtomicWriteRequest {
 export async function writeFileAtomically(request: AtomicWriteRequest): Promise<void> {
   const displayName = request.displayName ?? request.outputPath;
 
-  if (!request.force && await fileExists(request.outputPath)) {
-    throw new Md2HtmlError("FILE_WRITE_FAILED", `Output file already exists: ${displayName}`);
-  }
-
   const tempPath = join(dirname(request.outputPath), `.${randomBytes(12).toString("hex")}.md2html-tmp`);
 
   let tempCreated = false;
   try {
-    const handle = await atomicWriteOperations.open(tempPath, "wx", 0o600);
+    const handle = await open(tempPath, "wx", 0o600);
     tempCreated = true;
     try {
       await handle.writeFile(request.content, "utf8");
@@ -34,30 +28,20 @@ export async function writeFileAtomically(request: AtomicWriteRequest): Promise<
     }
 
     if (request.force) {
-      await atomicWriteOperations.rename(tempPath, request.outputPath);
+      await rename(tempPath, request.outputPath);
       tempCreated = false;
     } else {
       // A successful link publishes the file; cleanup cannot undo that success.
-      await atomicWriteOperations.link(tempPath, request.outputPath);
+      await link(tempPath, request.outputPath);
     }
   } catch (error) {
-    throw new Md2HtmlError("FILE_WRITE_FAILED", `Cannot write output file: ${displayName}`, error);
+    const message = tempCreated && !request.force && isNodeErrorWithCode(error, "EEXIST")
+      ? "Output file already exists" : "Cannot write output file";
+    throw new Md2HtmlError("FILE_WRITE_FAILED", `${message}: ${displayName}`, error);
   } finally {
     if (tempCreated) {
-      await atomicWriteOperations.unlink(tempPath).catch(() => undefined);
+      await unlink(tempPath).catch(() => undefined);
     }
-  }
-}
-
-async function fileExists(path: string): Promise<boolean> {
-  try {
-    await atomicWriteOperations.access(path);
-    return true;
-  } catch (error) {
-    if (isNodeErrorWithCode(error, "ENOENT")) {
-      return false;
-    }
-    throw new Md2HtmlError("FILE_WRITE_FAILED", `Cannot access output file: ${path}`, error);
   }
 }
 

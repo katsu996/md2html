@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -25,6 +26,16 @@ try {
   writeFileSync(join(cwd, "package.json"), '{"private":true}');
   const cli = join(pkg, manifest.bin.md2html);
   assert.equal(execFileSync(process.execPath, [cli, "--version"], { cwd, encoding: "utf8" }).trim(), manifest.version);
+
+  // Close the reader before supplying Markdown so the real CLI encounters a broken pipe.
+  const child = spawn(process.execPath, [cli, "-", "--stdout", "--no-config"], { cwd });
+  let diagnostics = "";
+  child.stderr.on("data", (chunk) => { diagnostics += chunk; });
+  child.stdout.destroy();
+  child.stdin.end("# Test");
+  const [code] = await once(child, "close");
+  assert.equal(code, 1);
+  assert.equal(diagnostics, "");
 
   const esm = `import * as lib from "${manifest.name}";`;
   const check = `

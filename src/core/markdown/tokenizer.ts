@@ -5,18 +5,18 @@ import { decorationDelimiters } from "./inline-decorations.js";
 
 // Stop at Marked's own boundaries instead of rescanning the rest of a paragraph per token.
 const delimiters = decorationDelimiters.map((delimiter) => delimiter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
-const boundary = new RegExp([/([\\<![`*_])|\n/u.source, ...delimiters].join("|"), "u");
-const gfmBoundary = new RegExp(`${boundary.source}|((?:https?|ftp)://|www\\.|@)`, "iu");
+const boundary = new RegExp([/(?<marked>[\\<![`*_])|\n/u.source, ...delimiters].join("|"), "u");
+const gfmBoundary = new RegExp(`${boundary.source}|(?<autolink>(?:https?|ftp)://|www\\.|@)`, "iu");
 
 function inlineTextPrefix(src: string, gfm: boolean, breaks: boolean): string {
   const next = (gfm ? gfmBoundary : boundary).exec(src.slice(1));
-  if (!next || next[1]) return src;
+  if (!next || next.groups?.marked) return src;
   let end = next.index + 1;
   // Marked needs the entire local part for addresses such as dev++alerts@example.org.
   if (gfm && (next[0] === "++" || next[0].toLowerCase() === "www.") && Lexer.rules.inline.gfm.url.test(src.slice(end))) {
     return src;
   }
-  if (next[2]) return src.slice(0, end + next[0].length);
+  if (next.groups?.autolink) return src.slice(0, end + next[0].length);
   if (next[0] === "\n") {
     if (!breaks && !src.endsWith("  ", end)) return src.slice(0, end + 1);
     while (end > 1 && src[end - 1] === " ") end--;
@@ -40,11 +40,30 @@ export class MarkdownTokenizer extends Tokenizer {
     return token;
   }
 
+  // Marked strips backslashes before rendering. Keep literal ampersands through the one HTML decode.
+  private preserveEscapedAmpersands(token: Tokens.Link | Tokens.Image | Tokens.Def, pattern: RegExp) {
+    if (!token.raw.includes("\\&")) return;
+    const match = pattern.exec(token.raw);
+    const href = match?.[2];
+    const title = match?.[3];
+    const unescape = (value: string) => value.replace(this.rules.inline.anyPunctuation,
+      (_, char: string) => char === "&" ? "&amp;" : char);
+    if (href?.includes("\\&")) token.href = unescape(href.replace(this.rules.other.hrefBrackets, "$1"));
+    if (title?.includes("\\&")) token.title = unescape(title.slice(1, -1));
+  }
+
+  override def(src: string) {
+    const token = super.def(src);
+    if (token) this.preserveEscapedAmpersands(token, this.rules.block.def);
+    return token;
+  }
+
   // Marked resets inLink after an image, even when still inside an outer link.
   override link(src: string) {
     const { inLink } = this.lexer.state;
     const token = super.link(src);
     this.lexer.state.inLink = inLink;
+    if (token) this.preserveEscapedAmpersands(token, this.rules.inline.link);
     return token;
   }
 

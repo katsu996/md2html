@@ -1,10 +1,9 @@
-import { access, mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildIndexPageHtml } from "../../src/core/index-template.js";
 import { collectIndexEntries, generateIndex, writeIndex } from "../../src/core/io/index-page.js";
-import { atomicWriteOperations } from "../../src/utils/atomic-write.js";
 import { Md2HtmlError } from "../../src/core/conversion/errors.js";
 import type { IndexPageEntry, NormalizedIndexPageOptions } from "../../src/core/types.js";
 import { temporaryDirectory } from "../helpers/temporary-directory.js";
@@ -172,15 +171,16 @@ describe("generateIndex", () => {
     expect(html).not.toContain('<a href="index.html">');
   });
 
-  it("resolves symlink/.. before listing and writing, without hiding the previous index symlink's target", async () => {
+  it("resolves directory links before listing and writing, without hiding the previous index symlink's target", async () => {
     const directory = await temporaryDirectory();
     const real = join(directory, "real");
     await mkdir(join(real, "child"), { recursive: true });
-    await symlink(join(real, "child"), join(directory, "link"), "dir");
+    const windows = process.platform === "win32";
+    await symlink(windows ? real : join(real, "child"), join(directory, "link"), "dir");
     await writeFile(join(directory, "index.html"), "protected");
     await writeFile(join(real, "article.html"), "article");
     await symlink("article.html", join(real, "index.html"));
-    const result = await generateIndex(`${directory}/link/..`);
+    const result = await generateIndex(windows ? join(directory, "link") : `${directory}/link/..`);
     expect(await readFile(join(directory, "index.html"), "utf8")).toBe("protected");
     expect(await readFile(result.indexPath, "utf8")).toContain('href="article.html"');
     expect(await readFile(join(real, "article.html"), "utf8")).toBe("article");
@@ -207,11 +207,10 @@ describe("generateIndex", () => {
   it.each([false, true])("collects again after the preceding publication (failure: %s)", async (fail) => {
     const directory = await temporaryDirectory();
     const update = () => writeIndex(directory, defaultIndexOptions, directory);
-    const publish = atomicWriteOperations.rename;
-    const rename = vi.spyOn(atomicWriteOperations, "rename").mockImplementationOnce(async (from, to) => {
+    const publish = vi.mocked(rename).mockImplementationOnce(async (from, to) => {
       await writeFile(join(directory, "late.html"), "article");
       if (fail) throw new Error("busy");
-      await publish(from, to);
+      await rename(from, to);
     });
     try {
       const [first, second] = await Promise.allSettled([update(), update()]);
@@ -219,7 +218,7 @@ describe("generateIndex", () => {
       expect(second).toMatchObject({ status: "fulfilled", value: { entries: [{ fileName: "late.html" }] } });
       expect(await readFile(join(directory, "index.html"), "utf8")).toContain('href="late.html"');
     } finally {
-      rename.mockRestore();
+      publish.mockReset();
     }
   });
 

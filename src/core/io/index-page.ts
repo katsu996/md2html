@@ -2,7 +2,7 @@ import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { fromDirectory, INDEX_FILE_NAME, pathSegments, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
+import { fromDirectory, HTML_EXTENSION, INDEX_FILE_NAME, pathSegments, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
 import { writeFileAtomically } from "../../utils/atomic-write.js";
 import { buildIndexPageHtml } from "../index-template.js";
 import { Md2HtmlError } from "../conversion/errors.js";
@@ -13,8 +13,6 @@ import type {
   IndexPageOptions,
   NormalizedIndexPageOptions
 } from "../types.js";
-
-const HTML_EXTENSION = /\.html$/iu;
 
 /**
  * Creates or updates the index page (index.html) for the given folder.

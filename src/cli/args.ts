@@ -133,7 +133,7 @@ Options:
       --config <path>     Use this JSON configuration file.
       --no-config         Do not search for a configuration file.
       --stdout            Write HTML to standard output instead of a file.
-      --index             Generate or update index.html in the output folder after conversion.
+      --index             Update index.html after conversion (requires .html output).
       --site-title <text> Set the index page title (default: 目次).
   -f, --force             Replace output; never an input, CSS, or active config file.
   -h, --help              Show this help message.

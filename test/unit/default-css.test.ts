@@ -33,6 +33,8 @@ describe("DEFAULT_CSS", () => {
       "--md2html-muted",
       "--md2html-border",
       "--md2html-accent",
+      "--md2html-mark-surface",
+      "--md2html-mark-text",
       "--md2html-focus",
       "--md2html-code-surface",
       "--md2html-control-surface",
@@ -93,6 +95,13 @@ describe("DEFAULT_CSS", () => {
     expect(DEFAULT_CSS).toContain("box-shadow: var(--md2html-article-shadow)");
   });
 
+  it("keeps nested highlight text on the same contrasting foreground", () => {
+    const mark = declarationBlock(".md2html mark");
+    expect(mark).toContain("background: var(--md2html-mark-surface)");
+    expect(mark).toContain("color: var(--md2html-mark-text)");
+    expect(declarationBlock(".md2html mark :is(strong, a, del)")).toContain("color: inherit");
+  });
+
   it("styles footnotes with theme variables", () => {
     expect(DEFAULT_CSS).toContain(".md2html .md2html-footnotes {");
     expect(DEFAULT_CSS).toContain(".md2html .md2html-footnote-ref a,");
@@ -147,7 +156,8 @@ describe("DEFAULT_CSS", () => {
       const block = declarationBlock(selector);
       for (const [color, backgrounds, minimum] of [
         ["focus", ["canvas", "surface"], 3],
-        ["accent", ["surface", "code-surface"], 4.5]
+        ["accent", ["surface", "code-surface"], 4.5],
+        ["mark-text", ["mark-surface"], 4.5]
       ] as const) {
         const foreground = luminance(block, color);
         for (const name of backgrounds) {

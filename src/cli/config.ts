@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { LANGUAGE_TAG } from "../core/normalize.js";
+import { Md2HtmlError } from "../core/conversion/errors.js";
+import { isRecord, validateDocumentLang, validateOptionalBoolean, validateOptionalString } from "../core/normalize.js";
 import { isNodeErrorWithCode } from "../utils/atomic-write.js";
 import { fromDirectory } from "../utils/paths.js";
 import type { CliRunArguments } from "./args.js";
@@ -115,13 +116,18 @@ function normalizeConfig(value: unknown, path: string): NormalizedCliConfig {
     }
   }
 
-  return {
-    css: optionalCssPaths(value.css, path),
-    title: optionalString(value.title, "title", path),
-    lang: optionalLanguage(value.lang, path),
-    defaultCss: optionalBoolean(value.defaultCss, "defaultCss", path),
-    allowHtml: optionalBoolean(value.allowHtml, "allowHtml", path)
-  };
+  try {
+    return {
+      css: optionalCssPaths(value.css, path),
+      title: validateOptionalString(value.title, '"title"'),
+      lang: value.lang === undefined ? undefined : validateDocumentLang(value.lang, '"lang"'),
+      defaultCss: validateOptionalBoolean(value.defaultCss, '"defaultCss"'),
+      allowHtml: validateOptionalBoolean(value.allowHtml, '"allowHtml"')
+    };
+  } catch (error) {
+    if (!(error instanceof Md2HtmlError)) throw error;
+    throw new CliUsageError(`Invalid md2html configuration in ${path}: ${error.message}`);
+  }
 }
 
 function optionalCssPaths(value: unknown, path: string): string[] | undefined {
@@ -134,39 +140,5 @@ function optionalCssPaths(value: unknown, path: string): string[] | undefined {
       `md2html configuration option "css" must be a non-empty path or an array of paths: ${path}`
     );
   }
-  return [...paths];
-}
-
-function optionalString(value: unknown, name: string, path: string): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== "string") {
-    throw new CliUsageError(`md2html configuration option "${name}" must be a string: ${path}`);
-  }
-  return value;
-}
-
-function optionalLanguage(value: unknown, path: string): string | undefined {
-  const lang = optionalString(value, "lang", path);
-  if (lang !== undefined && !LANGUAGE_TAG.test(lang)) {
-    throw new CliUsageError(
-      `md2html configuration option "lang" must contain only letters, numbers, and hyphens: ${path}`
-    );
-  }
-  return lang;
-}
-
-function optionalBoolean(value: unknown, name: string, path: string): boolean | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (typeof value !== "boolean") {
-    throw new CliUsageError(`md2html configuration option "${name}" must be a boolean: ${path}`);
-  }
-  return value;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return paths;
 }

@@ -79,7 +79,9 @@ MarkdownファイルをHTMLファイルへ変換するNode.js向けAPIです。
 
 `index`を有効にした出力HTMLには「目次へ戻る」リンクが追加されます。`ConvertOptions`（`title`、`lang`、`defaultCss`、`customCss`等）も指定でき、`lang`・`defaultCss`・`customCss`は目次ページへも引き継がれます。
 
-`index: true`（CLIでは`--index`）で出力先の`index.html`がディレクトリの場合、記事を書き込む前にエラーになります。記事の保存後に目次更新だけが失敗した場合は、保存済みの記事のパスをエラーに表示します。記事は削除されないので、原因を解消した後に`generateIndex()`で目次だけを再生成できます。
+`index: true`（CLIでは`--index`）の場合、記事の出力先は目次に掲載できる`.html`（大文字・小文字は不問）に限ります。`.htm`や拡張子なしの出力先は`INVALID_OPTION`（CLI終了コード2）で拒否します。目次を生成しない場合は拡張子の制限はありません。
+
+目次生成時に出力先の`index.html`がディレクトリの場合、記事を書き込む前にエラーになります。記事の保存後に目次更新だけが失敗した場合は、保存済みの記事のパスをエラーに表示します。記事は削除されないので、原因を解消した後に`generateIndex()`で目次だけを再生成できます。
 
 ### `generateIndex(folderPath, options)`
 
@@ -135,12 +137,14 @@ md2html docs/report.md --index --site-title 資料一覧
 | `--config <path>`      |             | 指定したJSON設定を使用             |
 | `--no-config`          |             | 設定ファイルの自動探索を無効化     |
 | `--stdout`             |             | HTMLを標準出力へ出力               |
-| `--index`              |             | 変換成功後に出力先フォルダの目次（`index.html`）を作成・更新 |
+| `--index`              |             | `.html`への変換成功後に出力先フォルダの目次（`index.html`）を作成・更新 |
 | `--site-title <text>`  |             | 目次ページのタイトル・見出し（既定: 目次） |
 | `--force`              | `-f`        | 既存の出力ファイルを置換           |
 | `--help` / `--version` | `-h` / `-v` | ヘルプ / バージョン                |
 
 stdinでは`--stdout`または`--output`が必須です。ファイル入力では出力先を省略すると、拡張子を`.html`へ変更した同じディレクトリのファイルが選ばれます。既存の記事は`--force`なしでは変更しません。`--index`を指定すると既存の`index.html`は`--force`なしでも置換します。記事と目次の両方について、入力Markdown、使用するCSS、読み込んだ設定ファイルとの衝突を、書き込み前に拒否します。`--force`でもこの保護は解除できません。大文字・小文字を区別しない環境では、`INDEX.html`も目次と同一扱いです。
+
+標準出力への書き込みに失敗すると終了コード1を返します。パイプの読み手が先に終了した場合（`EPIPE`）は診断を表示しません。
 
 ### CLI設定ファイル
 
@@ -239,7 +243,7 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 
 `mise.toml`でNode.js `24.24.0`とpnpm `12.30.0`を固定しています。miseを使わない場合は`.node-version`と`package.json`の`packageManager`に合わせてください。`devEngines.runtime`は`24`を指定し、pnpmが使う実際のバージョンは`pnpm-lock.yaml`に固定しています。
 
-CIではNode.js `22`（互換性確認）と`24`、pnpm `12`をメジャー指定し、カバレッジ計測とリリース検証にはNode.js `24`を使います。Windowsでもパス区切りと原子的な書き込みのテストを実行します。依存の導入時だけ`engines`をCI用に切り替え、テストと配布の前に`package.json`の完全固定を復元します。
+CIではNode.js `22`（互換性確認）と`24`、pnpm `12`をメジャー指定し、カバレッジ計測とリリース検証にはNode.js `24`を使います。Windowsでもパス解決、設定ファイル、原子的な書き込み、目次生成とファイル名の大小文字判定を検証します。依存の導入時だけ`engines`をCI用に切り替え、テストと配布の前に`package.json`の完全固定を復元します。
 
 ```bash
 pnpm install --frozen-lockfile
