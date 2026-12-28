@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { renderMarkdown } from "../../src/core/markdown/renderer.js";
-
-const safeOptions = { rawHtml: "escape" as const, gfm: true, breaks: false };
+import { safeOptions } from "../helpers/markdown.js";
 
 describe("Footnotes", () => {
   it("renders referenced footnotes as a trailing section with backrefs", () => {

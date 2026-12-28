@@ -8,11 +8,16 @@ const IMAGE_SCHEMES = new Set(["http", "https"]);
 /** Decode Markdown once for output. Further decoding is only for scheme detection. */
 export function allowedMarkdownUrl(href: string, kind: "link" | "image"): string | undefined {
   const url = decodeHTMLStrict(href);
-  if (!url || containsWhitespaceOrControl(url)) return undefined;
+  if (!url || url.trim() !== url || containsUnsafeWhitespace(url)) return undefined;
 
   const scheme = URL_SCHEME.exec(normalizeUrlForSchemeCheck(url))?.[1]?.toLowerCase();
   const allowed = kind === "link" ? LINK_SCHEMES : IMAGE_SCHEMES;
-  return scheme === undefined || allowed.has(scheme) ? url : undefined;
+  if (scheme !== undefined && !allowed.has(scheme)) return undefined;
+
+  // Only local paths may contain literal spaces. Preserve existing percent escapes.
+  if (!url.includes(" ")) return url;
+  if (scheme !== undefined || /^[\\/]{2}/u.test(url)) return undefined;
+  return url.replaceAll(" ", "%20");
 }
 
 function normalizeUrlForSchemeCheck(value: string): string {
@@ -63,8 +68,8 @@ function fromCodePointOrReplacement(codePoint: number): string {
   return codePoint >= 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : "\u{FFFD}";
 }
 
-function containsWhitespaceOrControl(value: string): boolean {
-  return [...value].some(isWhitespaceOrControl);
+function containsUnsafeWhitespace(value: string): boolean {
+  return [...value].some((character) => character !== " " && isWhitespaceOrControl(character));
 }
 
 function isWhitespaceOrControl(character: string): boolean {

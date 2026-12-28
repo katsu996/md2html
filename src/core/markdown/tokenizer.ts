@@ -1,7 +1,28 @@
 import { Lexer, Tokenizer, type Links, type Tokens } from "marked";
 
 import type { RawHtmlMode } from "../types.js";
-import { inlineTextPrefix } from "./inline-decorations.js";
+import { decorationDelimiters } from "./inline-decorations.js";
+
+// Stop at Marked's own boundaries instead of rescanning the rest of a paragraph per token.
+const delimiters = decorationDelimiters.map((delimiter) => delimiter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+const boundary = new RegExp([/([\\<![`*_])|\n/u.source, ...delimiters].join("|"), "u");
+const gfmBoundary = new RegExp(`${boundary.source}|((?:https?|ftp)://|www\\.|@)`, "iu");
+
+function inlineTextPrefix(src: string, gfm: boolean, breaks: boolean): string {
+  const next = (gfm ? gfmBoundary : boundary).exec(src.slice(1));
+  if (!next || next[1]) return src;
+  let end = next.index + 1;
+  // Marked needs the entire local part for addresses such as dev++alerts@example.org.
+  if (gfm && (next[0] === "++" || next[0].toLowerCase() === "www.") && Lexer.rules.inline.gfm.url.test(src.slice(end))) {
+    return src;
+  }
+  if (next[2]) return src.slice(0, end + next[0].length);
+  if (next[0] === "\n") {
+    if (!breaks && !src.endsWith("  ", end)) return src.slice(0, end + 1);
+    while (end > 1 && src[end - 1] === " ") end--;
+  }
+  return src.slice(0, end);
+}
 
 export class MarkdownTokenizer extends Tokenizer {
   constructor(private readonly rawHtml: RawHtmlMode = "escape") {

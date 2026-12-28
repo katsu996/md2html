@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { renderMarkdown } from "../../src/core/markdown/renderer.js";
-
-const safeOptions = { rawHtml: "escape" as const, gfm: true, breaks: false };
+import { safeOptions } from "../helpers/markdown.js";
 
 describe("Inline decorations", () => {
   it("renders highlight, insertion, superscript, and subscript", () => {
@@ -94,6 +93,23 @@ describe("Inline decorations", () => {
       }
     }
   );
+
+  it.each(["dev++alerts@example.org", "WWW.user@example.org"])("preserves the entire GFM mailto target for %s", (email) => {
+    const source = `連絡先: ${email} ++追加++`;
+    expect(renderMarkdown(source, safeOptions).bodyHtml)
+      .toBe(`<p>連絡先: <a href="mailto:${email}">${email}</a> <ins>追加</ins></p>\n`);
+    expect(renderMarkdown(source, { ...safeOptions, gfm: false }).bodyHtml)
+      .toBe(`<p>連絡先: ${email} <ins>追加</ins></p>\n`);
+  });
+
+  it.each(["a == b, c == d", "~10 と ~20 の間", "x^2 + y^2"])("keeps prose and comparisons literal: %s", (source) => {
+    expect(renderMarkdown(source, safeOptions).bodyHtml).toBe(`<p>${source}</p>\n`);
+  });
+
+  it("allows multi-word highlights, insertions and nested code", () => {
+    expect(renderMarkdown("==two words== ++two words++ ^`a b`^", safeOptions).bodyHtml)
+      .toBe("<p><mark>two words</mark> <ins>two words</ins> <sup><code>a b</code></sup></p>\n");
+  });
 
   it("keeps emphasis working alongside decorations", () => {
     const html = renderMarkdown("*em* _em2_ ==mark==\n", safeOptions).bodyHtml;

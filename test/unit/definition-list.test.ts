@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { renderMarkdown } from "../../src/core/markdown/renderer.js";
-
-const safeOptions = { rawHtml: "escape" as const, gfm: true, breaks: false };
+import { safeOptions } from "../helpers/markdown.js";
 
 describe("Definition lists", () => {
   it("renders a term plus colon definition as a dl element", () => {
