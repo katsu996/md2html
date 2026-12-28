@@ -223,6 +223,13 @@ describe("CLI execution", () => {
     expect((await readdir(directory)).filter((name) => name.endsWith(".md2html-tmp"))).toHaveLength(1);
   });
 
+  it("rejects an invalid language without consuming stdin or opening CSS files", async () => {
+    const result = memoryIo("# Unread");
+    expect(await runCli(["-", "--stdout", "--lang", "not valid", "--css", "missing.css"], result.io)).toBe(2);
+    expect(result.stderr()).toContain("lang option");
+    expect((await result.io.stdin.next()).done).toBe(false);
+  });
+
   it("reports a standard-input stream failure without writing HTML", async () => {
     const failingStdin: AsyncIterable<string> = {
       [Symbol.asyncIterator](): AsyncIterator<string> {

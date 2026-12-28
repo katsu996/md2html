@@ -2,7 +2,7 @@ import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 
-import { INDEX_FILE_NAME } from "../../utils/paths.js";
+import { fromDirectory, INDEX_FILE_NAME } from "../../utils/paths.js";
 import { writeFileAtomically } from "../../utils/atomic-write.js";
 import { escapeHtmlAttribute, escapeHtmlText } from "../../utils/escape.js";
 import { HtmlDocument } from "../html-document.js";
@@ -33,7 +33,8 @@ export async function generateIndex(
   }
 
   const normalizedOptions = normalizeIndexPageOptions(options);
-  return writeIndex(await resolveFolder(folderPath), normalizedOptions, folderPath);
+  const directory = await resolveFolder(fromDirectory(process.cwd(), folderPath));
+  return writeIndex(directory, normalizedOptions, folderPath);
 }
 
 /** Write to the resolved directory, retaining the caller's path for the result. */

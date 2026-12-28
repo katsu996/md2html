@@ -48,24 +48,22 @@ export async function runCli(
     }
 
     const effective = await resolveCliConfiguration(parsed.value, workingDirectory);
-    const plan = await resolvePathPlan(effective, workingDirectory);
-    const markdown = plan.stdin
-      ? await readUtf8FromStdin(io.stdin)
-      : await readInputFile(plan.inputPath, plan.inputDisplayName, "input");
-    const customCss: string[] = [];
-    for (const { path, displayName } of plan.cssFiles) {
-      customCss.push(await readInputFile(path, displayName, "CSS"));
-    }
     const options = normalizeFileOptions({
       title: effective.title,
       lang: effective.lang,
       siteTitle: effective.siteTitle,
       defaultCss: effective.defaultCss,
-      customCss,
       rawHtml: effective.allowHtml ? "allow" : undefined,
       force: effective.force,
       index: effective.index
     });
+    const plan = await resolvePathPlan(effective, workingDirectory);
+    const markdown = plan.stdin
+      ? await readUtf8FromStdin(io.stdin)
+      : await readInputFile(plan.inputPath, plan.inputDisplayName, "input");
+    for (const { path, displayName } of plan.cssFiles) {
+      options.customCss.push(await readInputFile(path, displayName, "CSS"));
+    }
 
     if (plan.stdout) {
       io.stdout.write(renderInput(markdown, plan.inputPath, options));

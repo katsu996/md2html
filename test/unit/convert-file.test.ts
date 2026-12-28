@@ -22,6 +22,29 @@ describe("convertMarkdownFile", () => {
     expect(html).not.toContain('<nav class="md2html-index-back">');
   });
 
+  it("keeps relative paths anchored to the original directory across awaits", async () => {
+    const directory = await temporaryDirectory();
+    const other = join(directory, "other");
+    await mkdir(other);
+    await writeFile(join(directory, "article.md"), "# Original");
+    await writeFile(join(other, "article.md"), "# Other");
+    await writeFile(join(other, "index.html"), "protected");
+    const cwd = process.cwd();
+    try {
+      process.chdir(directory);
+      const conversion = convertMarkdownFile("article.md", { index: true });
+      process.chdir(other);
+      const result = await conversion;
+      expect(result.outputPath).toBe("article.html");
+      expect(result.index?.indexPath).toBe("index.html");
+    } finally {
+      process.chdir(cwd);
+    }
+    expect(await readFile(join(other, "index.html"), "utf8")).toBe("protected");
+    expect(await readFile(join(directory, "article.html"), "utf8")).toContain("<title>Original</title>");
+    expect(await readFile(join(directory, "index.html"), "utf8")).toContain('href="article.html"');
+  });
+
   it("writes and replaces a long but valid output name", async () => {
     const directory = await temporaryDirectory();
     const input = join(directory, `${"a".repeat(215)}.md`);
