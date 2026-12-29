@@ -52,6 +52,8 @@ const html = convertMdToHtml("# Hello")
 
 独自のインライン装飾では、`==ハイライト==` と `++挿入++` は記号のすぐ内側に空白を置かない場合に適用します。`x^2^` と `H~2~O` の上付き・下付きは、コードやリンクなどの内部を除き、空白をまたぎません。`a == b, c == d` や `x^2 + y^2` はそのまま表示します。
 
+GFM有効時は装飾内の自動リンクも認識します。`++連絡先: dev++alerts@example.org++` のメールアドレス内の `++` は挿入の終端にはなりません。URL末尾の `==` と装飾の終端が紛らわしい場合は `==<https://example.org/?id=YQ==>==` のようにURLを山括弧で囲むと区別できます。
+
 空白を含む相対パスは `[議事録](<./Meeting Notes.html>)` や `![図](<images/図 1.png>)` のように山括弧で囲みます。パス中の半角スペースは `%20` として出力し、既存の `%20` は二重にエンコードしません。
 
 `HtmlDocument`は`title(value)`、`lang(value)`、`customCss(css)`、`useDefaultCss(enabled?)`を持ち、すべて同一インスタンスを返します。CSSの適用順は、ブラウザ既定 → `DEFAULT_CSS` → `options.customCss` → `document.customCss()`の呼び出し順です。
@@ -142,6 +144,8 @@ md2html docs/report.md --index --site-title 資料一覧
 | `--force`              | `-f`        | 既存の出力ファイルを置換           |
 | `--help` / `--version` | `-h` / `-v` | ヘルプ / バージョン                |
 
+入力パス、`--output`、`--css`、`--config`に空文字列は指定できません。標準入力を読む前に終了コード2で拒否します。
+
 stdinでは`--stdout`または`--output`が必須です。ファイル入力では出力先を省略すると、拡張子を`.html`へ変更した同じディレクトリのファイルが選ばれます。既存の記事は`--force`なしでは変更しません。`--index`を指定すると既存の`index.html`は`--force`なしでも置換します。記事と目次の両方について、入力Markdown、使用するCSS、読み込んだ設定ファイルとの衝突を、書き込み前に拒否します。`--force`でもこの保護は解除できません。大文字・小文字を区別しない環境では、`INDEX.html`も目次と同一扱いです。
 
 標準出力への書き込みに失敗すると終了コード1を返します。パイプの読み手が先に終了した場合（`EPIPE`）は診断を表示しません。
@@ -190,7 +194,7 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 
 - 既定ではMarkdown中の生HTMLをHTML文字参照へエスケープします。
 - `--allow-html`、`allowHtml: true`、`rawHtml: "allow"`はMarkdown中の生HTMLを**サニタイズせず**そのまま出力します。信頼できるMarkdown専用のオプションであり、信頼されない入力では有効化しないでください。
-- linkは`http`、`https`、`mailto`、`tel`、相対URL、fragmentだけを許可します。imageは`http`、`https`、相対URLだけを許可します。
+- linkは`http`、`https`、`mailto`、`tel`、相対URL、fragmentだけを許可します。imageは`http`、`https`、相対URLだけを許可します。`![図](#章)`のようなfragmentだけの画像は代替テキストにし、`icons.svg#icon`のようなファイル名付きの参照は保持します。
 - `javascript:`、`vbscript:`、`data:`、`file:`および難読化されたスキームはリンク化せず、可読なテキストへ縮退します。
 - title、lang、style要素の終端文字列は文脈別に検証またはエスケープします。
 
@@ -256,7 +260,7 @@ pnpm run check:package
 pnpm exec vitest bench --run
 ```
 
-`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballをリポジトリ外の一時ディレクトリに展開し、依存宣言を検証してから実行時依存の`marked`だけを配置します。CLIのバージョン、ESMとCJSの型チェック・実行（混在時のクラスの同一性を含む）、ブラウザ用バンドルと`browser`条件での型解決（Node.js専用APIの除外を含む）を確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
+`pnpm run build`はpublintとATTWを実行します。`pnpm run check:package`はビルド後のtarballをリポジトリ外の一時ディレクトリに展開し、配布対象・依存宣言・CLIのshebang・同梱ライセンスを検証し、実行時依存の`marked`だけを配置します。CLIのバージョン、ESMとCJSの型チェック・実行（混在時のクラスの同一性を含む）、ブラウザ用バンドルと`browser`条件での型解決（Node.js専用APIの除外を含む）を確認します。`vitest bench`は長文の変換性能を比較する開発用ベンチマークです。
 
 ### リリース失敗時の再開
 
