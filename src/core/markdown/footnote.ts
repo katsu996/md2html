@@ -33,7 +33,15 @@ export function createFootnoteExtension() {
       if (!definitions.has(label)) {
         const definition: FootnoteDefinition = { content: [], refs: 0 };
         definitions.set(label, definition);
-        definition.content = this.lexer.blockTokens(body);
+        // Notes have their own paragraphs even inside tight lists. Marked resets top after blockTokens.
+        const { state } = this.lexer;
+        const previousTop = state.top;
+        try {
+          state.top = true;
+          definition.content = this.lexer.blockTokens(body);
+        } finally {
+          state.top = previousTop;
+        }
       }
       return { type: "footnoteDefinition", raw: src.slice(0, length) };
     },

@@ -10,6 +10,7 @@ export function allowedMarkdownUrl(href: string, kind: "link" | "image"): string
   const url = decodeHTMLStrict(href);
   if (!url || url.trim() !== url || containsUnsafeWhitespace(url)) return undefined;
 
+  if (kind === "image" && url.startsWith("#")) return undefined;
   const scheme = URL_SCHEME.exec(normalizeUrlForSchemeCheck(url))?.[1]?.toLowerCase();
   const allowed = kind === "link" ? LINK_SCHEMES : IMAGE_SCHEMES;
   if (scheme !== undefined && !allowed.has(scheme)) return undefined;

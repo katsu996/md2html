@@ -297,6 +297,9 @@ describe("URL policy", () => {
   it.each([
     ["https://example.com/image.png", true],
     ["relative/image.png", true],
+    ["icons.svg#icon", true],
+    ["#section", false],
+    ["&#35;section", false],
     ["/relative/image.png", true],
     ["mailto:test@example.com", false],
     ["tel:+813", false],
@@ -305,6 +308,11 @@ describe("URL policy", () => {
     ["file:///tmp/image.png", false]
   ])("validates image URL %s", (url, allowed) => {
     expect(allowedMarkdownUrl(url, "image")).toBe(allowed ? url : undefined);
+  });
+
+  it("keeps fragment links but falls back to alt text for fragment-only images", () => {
+    expect(renderMarkdown("[章](#章) ![図](#章)", safeOptions).bodyHtml)
+      .toBe('<p><a href="#章">章</a> 図</p>\n');
   });
 
   it("encodes spaces in relative paths without double-encoding URLs or escaping attributes twice", () => {

@@ -97,6 +97,13 @@ describe("Footnotes", () => {
     expect(html).not.toContain("<pre>");
   });
 
+  it("parses each note in a list as a separate document without losing paragraphs", () => {
+    const source = "- item\n\n  [^a]: first\n\n      second\n  [^b]: other\n\nSee[^a] and [^b]";
+    const html = renderMarkdown(source, safeOptions).bodyHtml;
+    expect(html).toContain("<p>first</p>\n<p>second ");
+    expect(html).toContain("<p>other ");
+  });
+
   it("only follows references reachable from the article, including cycles", () => {
     const notes = "\n\n[^a]: first[^b]\n[^b]: second[^a]";
     expect(renderMarkdown("plain" + notes, safeOptions).bodyHtml).not.toContain("<section");

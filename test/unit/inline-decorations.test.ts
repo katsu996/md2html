@@ -43,8 +43,13 @@ describe("Inline decorations", () => {
     ["++Learn C++ today++", "<ins>Learn C++ today</ins>"],
     ["++C++ and ++D++", "<ins>C</ins> and <ins>D</ins>"],
     ["++C++、++D++", "<ins>C</ins>、<ins>D</ins>"],
+    ["++C++と++D++", "<ins>C</ins>と<ins>D</ins>"],
+    ["++C++と++D++と++E++", "<ins>C</ins>と<ins>D</ins>と<ins>E</ins>"],
+    ["++C++は++便利++です。", "<ins>C</ins>は<ins>便利</ins>です。"],
+    ["++C++++D++", "<ins>C</ins><ins>D</ins>"],
     ["++C++の例++です", "<ins>C++の例</ins>です"],
     ["++C++の例++、++追記++", "<ins>C++の例</ins>、<ins>追記</ins>"],
+    ["++C++の例++と++追記++", "<ins>C++の例</ins>と<ins>追記</ins>"],
     ["++C++の例++です。次は++追加++", "<ins>C++の例</ins>です。次は<ins>追加</ins>"],
     ["++C++", "<ins>C</ins>"],
     ["x^a\\ b^ H~a\\ b~", "x^a\\ b^ H~a\\ b~"],
@@ -64,6 +69,19 @@ describe("Inline decorations", () => {
     ["==`a==\nb`", "==<code>a== b</code>"],
     ["==``a==", "<mark>``a</mark>"]
   ])("preserves inline content in %s", (source, expected) => {
+    expect(renderMarkdown(source, safeOptions).bodyHtml).toBe(`<p>${expected}</p>\n`);
+  });
+
+  it.each([
+    ["++連絡先: dev++alerts@example.org++", '<ins>連絡先: <a href="mailto:dev++alerts@example.org">dev++alerts@example.org</a></ins>'],
+    ["==参照: https://example.org/?id=YQ== を開く==", '<mark>参照: <a href="https://example.org/?id=YQ==">https://example.org/?id=YQ==</a> を開く</mark>'],
+    ["==https://example.org/?id=YQ====", '<mark><a href="https://example.org/?id=YQ==">https://example.org/?id=YQ==</a></mark>'],
+    ["==https://example.org/?id=YQ==&b=1==", '<mark><a href="https://example.org/?id=YQ==&amp;b=1">https://example.org/?id=YQ==&amp;b=1</a></mark>'],
+    ["==www.example.org/a==b の例==", '<mark><a href="http://www.example.org/a==b">www.example.org/a==b</a> の例</mark>'],
+    ["==https://example.org/==です", '<mark><a href="https://example.org/">https://example.org/</a></mark>です'],
+    ["==https://example.org/==、==次==", '<mark><a href="https://example.org/">https://example.org/</a></mark>、<mark>次</mark>'],
+    ["==https://example.org/== and ==next==", '<mark><a href="https://example.org/">https://example.org/</a></mark> and <mark>next</mark>']
+  ])("keeps bare GFM link destinations intact inside %s", (source, expected) => {
     expect(renderMarkdown(source, safeOptions).bodyHtml).toBe(`<p>${expected}</p>\n`);
   });
 

@@ -38,6 +38,14 @@ describe("Definition lists", () => {
     expect(html).toContain("導入文");
   });
 
+  it.each([
+    ["https://example.org/", "https://example.org/"],
+    ["dev@example.org", "mailto:dev@example.org"]
+  ])("accepts the autolink <%s> as a term", (label, href) => {
+    const html = renderMarkdown(`<${label}>\n: description`, safeOptions).bodyHtml;
+    expect(html).toContain(`<dt><a href="${href}">${label}</a></dt>\n<dd>description</dd>`);
+  });
+
   it("does not steal headings, quotes, or fences as terms", () => {
     expect(renderMarkdown("# 見出し\n: 説明\n", safeOptions).bodyHtml).toContain("<h1");
     const quoteHtml = renderMarkdown("> 引用\n: 説明\n", safeOptions).bodyHtml;
