@@ -45,6 +45,7 @@ describe("Inline decorations", () => {
     ["++C++、++D++", "<ins>C</ins>、<ins>D</ins>"],
     ["++C++と++D++", "<ins>C</ins>と<ins>D</ins>"],
     ["++C++と++D++と++E++", "<ins>C</ins>と<ins>D</ins>と<ins>E</ins>"],
+    ["++C++と++[D](x)++", '<ins>C</ins>と<ins><a href="x">D</a></ins>'],
     ["++C++は++便利++です。", "<ins>C</ins>は<ins>便利</ins>です。"],
     ["++C++++D++", "<ins>C</ins><ins>D</ins>"],
     ["++C++の例++です", "<ins>C++の例</ins>です"],
@@ -78,6 +79,7 @@ describe("Inline decorations", () => {
     ["==https://example.org/?id=YQ====", '<mark><a href="https://example.org/?id=YQ==">https://example.org/?id=YQ==</a></mark>'],
     ["==https://example.org/?id=YQ==&b=1==", '<mark><a href="https://example.org/?id=YQ==&amp;b=1">https://example.org/?id=YQ==&amp;b=1</a></mark>'],
     ["==www.example.org/a==b の例==", '<mark><a href="http://www.example.org/a==b">www.example.org/a==b</a> の例</mark>'],
+    ["==https://example.org/?q=a==日本語==", '<mark><a href="https://example.org/?q=a==日本語">https://example.org/?q=a==日本語</a></mark>'],
     ["==https://example.org/==です", '<mark><a href="https://example.org/">https://example.org/</a></mark>です'],
     ["==https://example.org/==、==次==", '<mark><a href="https://example.org/">https://example.org/</a></mark>、<mark>次</mark>'],
     ["==https://example.org/== and ==next==", '<mark><a href="https://example.org/">https://example.org/</a></mark> and <mark>next</mark>']

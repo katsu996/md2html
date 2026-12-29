@@ -32,7 +32,7 @@ function startsAnotherInsertion(src: string, i: number): boolean {
   if (!/\S/u.test(src[i + 2] ?? "")) return false;
   if (/[\s\p{P}]/u.test(src[i - 1]!)) return true;
   // Look ahead at most one more pair; rescanning a whole run of ++C++と is quadratic.
-  const word = /[^\s\p{P}+]+\+\+/uy;
+  const word = /[^\s+]+\+\+/uy;
   word.lastIndex = i + 2;
   let count = 0;
   while (count < 3 && word.test(src)) count++;
@@ -44,9 +44,10 @@ function bareLinkCloser(link: Tokens.Link, delimiter: string): number | undefine
   if (link.href.startsWith("mailto:")) return undefined;
   const first = link.raw.indexOf(delimiter);
   if (first < 0) return undefined;
-  // Marked includes adjacent Japanese prose in a bare URL. Keep ASCII query/path punctuation intact.
-  if (/^\P{ASCII}/u.test(link.raw.slice(first + delimiter.length))) return first;
-  return link.raw.lastIndexOf(delimiter);
+  const last = link.raw.lastIndexOf(delimiter);
+  // Only split off adjacent prose if another complete span follows (e.g. ==URL==、==次==).
+  const between = link.raw.slice(first + delimiter.length, last);
+  return /^\P{ASCII}/u.test(between) && between.includes(delimiter) ? first : last;
 }
 
 function nestedInline(src: string, i: number, delimiter: string, lexer: Lexer) {
