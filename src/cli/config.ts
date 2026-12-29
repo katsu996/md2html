@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { Md2HtmlError } from "../core/conversion/errors.js";
 import { isRecord, validateDocumentLang, validateOptionalBoolean, validateOptionalString } from "../core/normalize.js";
 import { isNodeErrorWithCode } from "../utils/atomic-write.js";
-import { fromDirectory } from "../utils/paths.js";
+import { fromDirectory, isNonEmptyPath } from "../utils/paths.js";
 import type { CliRunArguments } from "./args.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 
@@ -28,31 +28,25 @@ export interface EffectiveCliRunArguments extends Omit<CliRunArguments, "config"
 
 /** Loads optional project configuration and applies CLI-over-config precedence. */
 export async function resolveCliConfiguration(
-  args: CliRunArguments,
+  { config: configFile, searchConfig, css, title, lang, defaultCss, allowHtml, ...execution }: CliRunArguments,
   workingDirectory: string
 ): Promise<EffectiveCliRunArguments> {
   const startDirectory = resolve(workingDirectory);
-  const loaded = args.config !== undefined
-    ? await loadConfigFile(fromDirectory(startDirectory, args.config), true)
-    : args.searchConfig
+  const loaded = configFile !== undefined
+    ? await loadConfigFile(fromDirectory(startDirectory, configFile), true)
+    : searchConfig
       ? await searchForConfig(startDirectory)
       : undefined;
   const config = loaded?.value;
-  const hasCliCss = args.css !== undefined;
 
   return {
-    input: args.input,
-    output: args.output,
-    css: args.css ?? config?.css ?? [],
-    cssBaseDirectory: hasCliCss ? startDirectory : loaded?.directory ?? startDirectory,
-    title: args.title ?? config?.title,
-    lang: args.lang ?? config?.lang,
-    defaultCss: args.defaultCss ?? config?.defaultCss,
-    allowHtml: args.allowHtml ?? config?.allowHtml,
-    index: args.index,
-    siteTitle: args.siteTitle,
-    stdout: args.stdout,
-    force: args.force,
+    ...execution,
+    css: css ?? config?.css ?? [],
+    cssBaseDirectory: css === undefined && loaded ? loaded.directory : startDirectory,
+    title: title ?? config?.title,
+    lang: lang ?? config?.lang,
+    defaultCss: defaultCss ?? config?.defaultCss,
+    allowHtml: allowHtml ?? config?.allowHtml,
     configPath: loaded?.path
   };
 }
@@ -135,7 +129,7 @@ function optionalCssPaths(value: unknown, path: string): string[] | undefined {
     return undefined;
   }
   const paths = typeof value === "string" ? [value] : value;
-  if (!Array.isArray(paths) || !paths.every((entry) => typeof entry === "string" && entry.length > 0)) {
+  if (!Array.isArray(paths) || !paths.every(isNonEmptyPath)) {
     throw new CliUsageError(
       `md2html configuration option "css" must be a non-empty path or an array of paths: ${path}`
     );

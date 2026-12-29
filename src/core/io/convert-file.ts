@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { writeFileAtomically } from "../../utils/atomic-write.js";
-import { defaultOutputPath, fromDirectory, inputBasenameWithoutExtension, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
+import { defaultOutputPath, fromDirectory, inputBasenameWithoutExtension, isNonEmptyPath, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
 import { convertMarkdown } from "../conversion/convert.js";
 import { Md2HtmlError } from "../conversion/errors.js";
 import { writeIndex } from "./index-page.js";
@@ -14,7 +14,7 @@ export async function convertMarkdownFile(
   inputPath: string,
   options: Readonly<ConvertMarkdownFileOptions> = {}
 ): Promise<ConvertMarkdownFileResult> {
-  if (typeof inputPath !== "string" || inputPath.length === 0) {
+  if (!isNonEmptyPath(inputPath)) {
     throw new Md2HtmlError("INVALID_ARGUMENT", "Input path must be a non-empty string.");
   }
   const fileOptions = normalizeFileOptions(options);

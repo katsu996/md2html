@@ -2,7 +2,7 @@ import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { fromDirectory, HTML_EXTENSION, INDEX_FILE_NAME, pathSegments, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
+import { fromDirectory, HTML_EXTENSION, INDEX_FILE_NAME, isNonEmptyPath, pathSegments, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
 import { writeFileAtomically } from "../../utils/atomic-write.js";
 import { buildIndexPageHtml } from "../index-template.js";
 import { Md2HtmlError } from "../conversion/errors.js";
@@ -23,7 +23,7 @@ export async function generateIndex(
   folderPath: string,
   options?: Readonly<IndexPageOptions>
 ): Promise<GenerateIndexResult> {
-  if (typeof folderPath !== "string" || folderPath.length === 0) {
+  if (!isNonEmptyPath(folderPath)) {
     throw new Md2HtmlError("INVALID_ARGUMENT", "Folder path must be a non-empty string.");
   }
 
@@ -93,27 +93,36 @@ export async function collectIndexEntries(folderPath: string): Promise<IndexPage
   const indexRealPath = dirents.some((entry) => entry.name === INDEX_FILE_NAME)
     ? undefined : await resolveRealPath(indexPath);
 
-  const entries: IndexPageEntry[] = [];
+  const fileNames: string[] = [];
   for (const dirent of dirents) {
     const fileName = dirent.name;
     if (!dirent.isFile() || !HTML_EXTENSION.test(fileName) || fileName === INDEX_FILE_NAME) {
       continue;
     }
-    const candidatePath = join(folderPath, fileName);
     if (indexRealPath !== undefined && fileName.toLowerCase() === INDEX_FILE_NAME
-      && (await resolveRealPath(candidatePath)) === indexRealPath) {
+      && (await resolveRealPath(join(folderPath, fileName))) === indexRealPath) {
       continue;
     }
-    const createdAt = await readCreationTime(candidatePath);
-    entries.push({
-      fileName,
-      href: encodeURIComponent(fileName),
-      createdAt,
-      createdAtText: createdAt === undefined ? "" : formatLocalTimestamp(createdAt)
-    });
+    fileNames.push(fileName);
   }
 
-  entries.sort((first, second) => (first.fileName < second.fileName ? -1 : first.fileName > second.fileName ? 1 : 0));
+  // Bound pending stat requests while preserving filename order across batches.
+  fileNames.sort();
+  const entries: IndexPageEntry[] = [];
+  const batchSize = 16;
+  for (let i = 0; i < fileNames.length; i += batchSize) {
+    const batch = fileNames.slice(i, i + batchSize);
+    const results = await Promise.all(batch.map(async (fileName) => {
+      const createdAt = await readCreationTime(join(folderPath, fileName));
+      return {
+        fileName,
+        href: encodeURIComponent(fileName),
+        createdAt,
+        createdAtText: createdAt === undefined ? "" : formatLocalTimestamp(createdAt)
+      };
+    }));
+    entries.push(...results);
+  }
   return entries;
 }
 

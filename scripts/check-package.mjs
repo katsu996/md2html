@@ -19,12 +19,18 @@ try {
   const pkg = join(cwd, "node_modules", manifest.name);
   mkdirSync(pkg, { recursive: true });
   execFileSync("tar", ["-xzf", tarball, "--strip-components=1", "-C", pkg]);
+  assert.deepEqual(readdirSync(pkg).sort(), ["LICENSE", "README.md", "dist", "package.json"]);
   const packed = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
   assert.deepEqual(packed.dependencies, { marked: manifest.dependencies.marked });
   // Copy the locked, dependency-free runtime package; a symlink would resolve back into the repo.
   cpSync(realpathSync("node_modules/marked"), join(cwd, "node_modules/marked"), { recursive: true });
   writeFileSync(join(cwd, "package.json"), '{"private":true}');
-  const cli = join(pkg, manifest.bin.md2html);
+  const cli = join(pkg, packed.bin.md2html);
+  assert.match(readFileSync(cli, "utf8"), /^#!\/usr\/bin\/env node\r?\n/);
+  const notice = readFileSync("node_modules/entities/LICENSE", "utf8").trim();
+  for (const file of [cli, join(pkg, packed.exports["."].require.default), join(pkg, packed.exports["."].browser.default)]) {
+    assert.ok(readFileSync(file, "utf8").includes(notice), `Missing entities license: ${file}`);
+  }
   assert.equal(execFileSync(process.execPath, [cli, "--version"], { cwd, encoding: "utf8" }).trim(), manifest.version);
 
   // Close the reader before supplying Markdown so the real CLI encounters a broken pipe.

@@ -77,6 +77,17 @@ describe("index entry collection", () => {
       .toEqual(caseSensitive ? ["INDEX.html", "a.html"] : ["a.html"]);
   });
 
+  it("keeps sorted entries across batches even if one timestamp is unavailable", async () => {
+    const directory = await temporaryDirectory();
+    const names = Array.from({ length: 35 }, (_, i) => `page-${i}.html`);
+    await Promise.all(names.map((name) => writeFile(join(directory, name), "")));
+    vi.mocked(stat).mockRejectedValueOnce(new Error("unavailable"));
+    const entries = await collectIndexEntries(directory);
+    expect(entries.map(({ fileName }) => fileName)).toEqual(names.sort());
+    expect(entries[0]?.createdAt).toBeUndefined();
+    expect(entries.slice(1).every(({ createdAt }) => createdAt instanceof Date)).toBe(true);
+  });
+
   it("formats creation timestamps", async () => {
     const directory = await temporaryDirectory();
     await writeFile(join(directory, "dated.html"), "<html></html>", "utf8");

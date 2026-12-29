@@ -56,6 +56,7 @@ describe("CLI argument parsing", () => {
 
   it.each([
     [[], "input Markdown"],
+    [[""], "input Markdown"],
     [["one.md", "two.md"], "Only one input"],
     [["--unknown", "one.md"], "Unknown option"],
     [["--output"], "argument missing"],

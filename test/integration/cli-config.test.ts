@@ -101,6 +101,14 @@ describe("CLI configuration", () => {
     expect(missing.stderr()).toContain("Cannot read configuration file");
   });
 
+  it.each(["--css", "--config", "--output"])("rejects empty %s before reading stdin", async (option) => {
+    const result = memoryIo("# Unread");
+    const args = option === "--output" ? ["-"] : ["-", "--stdout", "--css", "first.css"];
+    expect(await runCli([...args, `${option}=`], result.io)).toBe(2);
+    expect(result.stderr()).toContain(option);
+    expect((await result.io.stdin.next()).done).toBe(false);
+  });
+
   it("validates the output mode before reading a configuration file", async () => {
     const result = memoryIo();
     expect(await runCli(["-", "--stdout", "--index", "--config", "missing.json"], result.io)).toBe(2);
@@ -121,6 +129,7 @@ describe("CLI configuration", () => {
     ["{", "Invalid JSON"],
     ["[]", "JSON object"],
     ['{"css":[null]}', '"css"'],
+    ['{"css":""}', '"css"'],
     ['{"title":42}', '"title"'],
     ['{"lang":"bad tag"}', '"lang"'],
     ['{"allowHtml":"false"}', '"allowHtml"']

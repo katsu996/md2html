@@ -8,6 +8,10 @@ import { isNodeErrorWithCode } from "./atomic-write.js";
 export const INDEX_FILE_NAME = "index.html";
 export const HTML_EXTENSION = /\.html$/iu;
 
+export function isNonEmptyPath(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
 /** Inspect path components without collapsing symlink/.. or treating POSIX backslashes as separators. */
 export function pathSegments(path: string): string[] {
   return path.split(sep === "\\" ? /[\\/]/u : "/");
@@ -50,7 +54,11 @@ async function ignoresCase(directory: string): Promise<boolean> {
   }
 }
 
-async function checkIndexDestination(path: string): Promise<void> {
+async function checkIndexDestination(directory: string, articleName: string): Promise<string> {
+  if (articleName === INDEX_FILE_NAME || (articleName.toLowerCase() === INDEX_FILE_NAME && await ignoresCase(directory))) {
+    throw new Md2HtmlError("INVALID_OPTION", "--output cannot be index.html when --index is enabled; the index page would overwrite the converted HTML.");
+  }
+  const path = join(directory, INDEX_FILE_NAME);
   // rename replaces a symlink itself, even if the link points to a directory.
   try {
     if ((await lstat(path)).isDirectory()) {
@@ -59,28 +67,27 @@ async function checkIndexDestination(path: string): Promise<void> {
   } catch (error) {
     if (!isNodeErrorWithCode(error, "ENOENT")) throw error;
   }
+  return path;
+}
+
+function outputFileName(output: string, index: boolean): string {
+  const name = pathSegments(output).at(-1);
+  if (!name || name === "." || name === "..") {
+    throw new Md2HtmlError("INVALID_OPTION", "Output must be a file path.");
+  }
+  if (index && !HTML_EXTENSION.test(name)) {
+    throw new Md2HtmlError("INVALID_OPTION", "Output must have a .html extension when index generation is enabled.");
+  }
+  return name;
 }
 
 async function resolveDestinations(output: string, index: boolean) {
+  const name = outputFileName(output, index);
   try {
-    const name = pathSegments(output).at(-1);
-    if (!name || name === "." || name === "..") {
-      throw new Md2HtmlError("INVALID_OPTION", "Output must be a file path.");
-    }
-    if (index && !HTML_EXTENSION.test(name)) {
-      throw new Md2HtmlError("INVALID_OPTION", "Output must have a .html extension when index generation is enabled.");
-    }
     const directory = await realpath(dirname(output));
     const target = join(directory, name);
     const destinations = [target];
-    if (index) {
-      const indexPath = join(directory, INDEX_FILE_NAME);
-      if (name === INDEX_FILE_NAME || (name.toLowerCase() === INDEX_FILE_NAME && await ignoresCase(directory))) {
-        throw new Md2HtmlError("INVALID_OPTION", "--output cannot be index.html when --index is enabled; the index page would overwrite the converted HTML.");
-      }
-      await checkIndexDestination(indexPath);
-      destinations.push(indexPath);
-    }
+    if (index) destinations.push(await checkIndexDestination(directory, name));
     const identities = new Set<string>();
     for (const path of destinations) {
       const id = await fileIdentity(path);

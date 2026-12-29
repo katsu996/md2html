@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 
 import manifest from "../../package.json" with { type: "json" };
+import { isNonEmptyPath } from "../utils/paths.js";
 import { CliUsageError } from "./errors.js";
 
 export const VERSION = manifest.version;
@@ -78,11 +79,14 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
   }
 
   const input = parsed.positionals[0];
-  if (input === undefined) {
+  if (!isNonEmptyPath(input)) {
     throw new CliUsageError("An input Markdown file or '-' is required.");
   }
 
-  const { config, output, stdout, index } = parsed.values;
+  const { config, css, output, stdout, index } = parsed.values;
+  if (css && !css.every(isNonEmptyPath)) throw new CliUsageError("--css requires a non-empty path.");
+  if (config === "") throw new CliUsageError("--config requires a non-empty path.");
+  if (output === "") throw new CliUsageError("--output requires a non-empty path.");
   if (stdout && output !== undefined) {
     throw new CliUsageError("--output and --stdout cannot be used together.");
   }
@@ -101,7 +105,7 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
     value: {
       input,
       output,
-      css: parsed.values.css,
+      css,
       title: parsed.values.title,
       lang: parsed.values.lang,
       defaultCss: booleanOverride(parsed.values, "default-css"),
