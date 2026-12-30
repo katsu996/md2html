@@ -170,7 +170,10 @@ const answer = 42;
     ["[詳細][ref]", "詳細"],
     ["<https://example.org>", "https://example.org"],
     ["==[詳細](detail.html)==", "<mark>詳細</mark>"],
-    ["![図](img.png)", '<img src="img.png" alt="図">']
+    ["![図](img.png)", '<img src="img.png" alt="図">'],
+    ["[[深い](deep.html)](detail.html)", "深い"],
+    ["[![図](img.png) `code`](detail.html)", '<img src="img.png" alt="図"> <code>code</code>'],
+    ["[\\[文字\\]](detail.html)", "[文字]"]
   ])("keeps only the outer anchor around %s", (inner, expected) => {
     const markdown = `[例 ${inner} 続き](main.html) [次](next.html)\n\n[ref]: detail.html`;
     expect(renderMarkdown(markdown, safeOptions).bodyHtml).toBe(
