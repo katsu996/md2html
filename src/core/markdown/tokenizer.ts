@@ -58,19 +58,22 @@ export class MarkdownTokenizer extends Tokenizer {
     return token;
   }
 
-  // Marked resets inLink after an image, even when still inside an outer link.
+  // Preserve the outer-link preference: nested links are rendered as text by our renderer.
+  // Marked 18.4 otherwise rejects an outer link when its label emits a nested link.
   override link(src: string) {
-    const { inLink } = this.lexer.state;
+    const { inLink, linkEmitted } = this.lexer.state;
     const token = super.link(src);
     this.lexer.state.inLink = inLink;
+    if (inLink) this.lexer.state.linkEmitted = linkEmitted;
     if (token) this.preserveEscapedAmpersands(token, this.rules.inline.link);
     return token;
   }
 
   override reflink(src: string, links: Links) {
-    const { inLink } = this.lexer.state;
+    const { inLink, linkEmitted } = this.lexer.state;
     const token = super.reflink(src, links);
     this.lexer.state.inLink = inLink;
+    if (inLink) this.lexer.state.linkEmitted = linkEmitted;
     return token;
   }
 
