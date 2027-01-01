@@ -2,16 +2,26 @@ import { readFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
 import { Md2HtmlError } from "../core/conversion/errors.js";
-import { isRecord, validateDocumentLang, validateOptionalBoolean, validateOptionalString } from "../core/normalize.js";
+import {
+  isRecord,
+  validateDocumentLang,
+  validateOptionalBoolean,
+  validateOptionalString,
+} from "../core/normalize.js";
 import { isNodeErrorWithCode } from "../utils/atomic-write.js";
 import { fromDirectory, isNonEmptyPath } from "../utils/paths.js";
 import type { CliRunArguments } from "./args.js";
 import { CliOperationError, CliUsageError } from "./errors.js";
 
-const CONFIG_FILE_NAMES = ["package.json", ".md2htmlrc", ".md2htmlrc.json", "md2html.config.json"] as const;
+const CONFIG_FILE_NAMES = [
+  "package.json",
+  ".md2htmlrc",
+  ".md2htmlrc.json",
+  "md2html.config.json",
+] as const;
 const CONFIG_KEYS = ["css", "title", "lang", "defaultCss", "allowHtml"] as const;
 
-type NormalizedCliConfig = Pick<CliRunArguments, typeof CONFIG_KEYS[number]>;
+type NormalizedCliConfig = Pick<CliRunArguments, (typeof CONFIG_KEYS)[number]>;
 
 interface LoadedCliConfig {
   value: NormalizedCliConfig;
@@ -20,7 +30,10 @@ interface LoadedCliConfig {
 }
 
 /** CLI values after project configuration; conversion defaults are applied in core. */
-export interface EffectiveCliRunArguments extends Omit<CliRunArguments, "config" | "searchConfig" | "css"> {
+export interface EffectiveCliRunArguments extends Omit<
+  CliRunArguments,
+  "config" | "searchConfig" | "css"
+> {
   css: string[];
   cssBaseDirectory: string;
   configPath: string | undefined;
@@ -28,15 +41,25 @@ export interface EffectiveCliRunArguments extends Omit<CliRunArguments, "config"
 
 /** Loads optional project configuration and applies CLI-over-config precedence. */
 export async function resolveCliConfiguration(
-  { config: configFile, searchConfig, css, title, lang, defaultCss, allowHtml, ...execution }: CliRunArguments,
-  workingDirectory: string
+  {
+    config: configFile,
+    searchConfig,
+    css,
+    title,
+    lang,
+    defaultCss,
+    allowHtml,
+    ...execution
+  }: CliRunArguments,
+  workingDirectory: string,
 ): Promise<EffectiveCliRunArguments> {
   const startDirectory = resolve(workingDirectory);
-  const loaded = configFile !== undefined
-    ? await loadConfigFile(fromDirectory(startDirectory, configFile), true)
-    : searchConfig
-      ? await searchForConfig(startDirectory)
-      : undefined;
+  const loaded =
+    configFile !== undefined
+      ? await loadConfigFile(fromDirectory(startDirectory, configFile), true)
+      : searchConfig
+        ? await searchForConfig(startDirectory)
+        : undefined;
   const config = loaded?.value;
 
   return {
@@ -47,7 +70,7 @@ export async function resolveCliConfiguration(
     lang: lang ?? config?.lang,
     defaultCss: defaultCss ?? config?.defaultCss,
     allowHtml: allowHtml ?? config?.allowHtml,
-    configPath: loaded?.path
+    configPath: loaded?.path,
   };
 }
 
@@ -68,12 +91,18 @@ async function searchForConfig(startDirectory: string): Promise<LoadedCliConfig 
   }
 }
 
-async function loadConfigFile(path: string, required: boolean): Promise<LoadedCliConfig | undefined> {
+async function loadConfigFile(
+  path: string,
+  required: boolean,
+): Promise<LoadedCliConfig | undefined> {
   let source: string;
   try {
     source = await readFile(path, "utf8");
   } catch (error) {
-    if (!required && (isNodeErrorWithCode(error, "ENOENT") || isNodeErrorWithCode(error, "ENOTDIR"))) {
+    if (
+      !required &&
+      (isNodeErrorWithCode(error, "ENOENT") || isNodeErrorWithCode(error, "ENOTDIR"))
+    ) {
       return undefined;
     }
     throw new CliOperationError(`Cannot read configuration file: ${path}`, error);
@@ -81,7 +110,8 @@ async function loadConfigFile(path: string, required: boolean): Promise<LoadedCl
 
   let value = parseJson(source, path);
   if (basename(path) === "package.json") {
-    if (!isRecord(value)) throw new CliUsageError(`package.json must contain a JSON object: ${path}`);
+    if (!isRecord(value))
+      throw new CliUsageError(`package.json must contain a JSON object: ${path}`);
     if (!Object.hasOwn(value, "md2html")) {
       if (!required) return undefined;
       throw new CliUsageError(`No "md2html" configuration was found in: ${path}`);
@@ -116,7 +146,7 @@ function normalizeConfig(value: unknown, path: string): NormalizedCliConfig {
       title: validateOptionalString(value.title, '"title"'),
       lang: value.lang === undefined ? undefined : validateDocumentLang(value.lang, '"lang"'),
       defaultCss: validateOptionalBoolean(value.defaultCss, '"defaultCss"'),
-      allowHtml: validateOptionalBoolean(value.allowHtml, '"allowHtml"')
+      allowHtml: validateOptionalBoolean(value.allowHtml, '"allowHtml"'),
     };
   } catch (error) {
     if (!(error instanceof Md2HtmlError)) throw error;
@@ -131,7 +161,7 @@ function optionalCssPaths(value: unknown, path: string): string[] | undefined {
   const paths = typeof value === "string" ? [value] : value;
   if (!Array.isArray(paths) || !paths.every(isNonEmptyPath)) {
     throw new CliUsageError(
-      `md2html configuration option "css" must be a non-empty path or an array of paths: ${path}`
+      `md2html configuration option "css" must be a non-empty path or an array of paths: ${path}`,
     );
   }
   return paths;

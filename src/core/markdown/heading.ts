@@ -20,14 +20,23 @@ export function createHeadingIdGenerator(rawHtml: RawHtmlMode) {
 
 export function extractTitleCandidate(tokens: Token[], rawHtml: RawHtmlMode): string | undefined {
   for (const token of tokens) {
-    if (token.type !== "heading" || token.depth !== 1 || !token.tokens || /^[*_~]+$/u.test(token.text)) continue;
+    if (
+      token.type !== "heading" ||
+      token.depth !== 1 ||
+      !token.tokens ||
+      /^[*_~]+$/u.test(token.text)
+    )
+      continue;
     const title = plainTextFromTokens(token.tokens, rawHtml).trim();
     if (title) return title;
   }
 }
 
 /** Plain text shared by heading IDs, document titles, and image alt text. */
-export function plainTextFromTokens(tokens: readonly Token[], rawHtml: RawHtmlMode = "escape"): string {
+export function plainTextFromTokens(
+  tokens: readonly Token[],
+  rawHtml: RawHtmlMode = "escape",
+): string {
   return tokens
     .map((token) => {
       if (token.type === "br") {

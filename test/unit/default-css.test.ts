@@ -14,9 +14,32 @@ describe("DEFAULT_CSS", () => {
     expect(DEFAULT_CSS.length).toBeGreaterThan(1000);
     expect(DEFAULT_CSS).not.toMatch(/@import|https?:\/\//iu);
     for (const selector of [
-      "html", "body", ".md2html", "h1", "h6", "strong", "em", "del", "small", "a:focus-visible",
-      "ul", "ol", "input[type=\"checkbox\"]", "blockquote", "code", "pre > code",
-      ".md2html-table-wrap", "table", "thead", "tbody", "th", "td", "img", "figure", "figcaption", "hr"
+      "html",
+      "body",
+      ".md2html",
+      "h1",
+      "h6",
+      "strong",
+      "em",
+      "del",
+      "small",
+      "a:focus-visible",
+      "ul",
+      "ol",
+      'input[type="checkbox"]',
+      "blockquote",
+      "code",
+      "pre > code",
+      ".md2html-table-wrap",
+      "table",
+      "thead",
+      "tbody",
+      "th",
+      "td",
+      "img",
+      "figure",
+      "figcaption",
+      "hr",
     ]) {
       expect(DEFAULT_CSS).toContain(selector);
     }
@@ -41,7 +64,7 @@ describe("DEFAULT_CSS", () => {
       "--md2html-control-hover",
       "--md2html-control-text",
       "--md2html-article-shadow",
-      "--md2html-control-shadow"
+      "--md2html-control-shadow",
     ];
     const light = declarationBlock(":root");
     const manualDark = declarationBlock('html[data-md2html-theme="dark"]');
@@ -79,9 +102,19 @@ describe("DEFAULT_CSS", () => {
 
   it("references variables from every themed selector", () => {
     for (const fragment of [
-      "html {", "body {", ".md2html {", ".md2html h1", ".md2html strong", ".md2html del",
-      ".md2html a {", ".md2html blockquote", ".md2html code", ".md2html pre",
-      ".md2html th", ".md2html img", ".md2html hr"
+      "html {",
+      "body {",
+      ".md2html {",
+      ".md2html h1",
+      ".md2html strong",
+      ".md2html del",
+      ".md2html a {",
+      ".md2html blockquote",
+      ".md2html code",
+      ".md2html pre",
+      ".md2html th",
+      ".md2html img",
+      ".md2html hr",
     ]) {
       expect(DEFAULT_CSS).toContain(fragment);
     }
@@ -133,9 +166,12 @@ describe("DEFAULT_CSS", () => {
   });
 
   it("shares link and focus styles with the back link and overrides the article list indent", () => {
-    expect(declarationBlock(".md2html-index-back a,\n.md2html a")).toContain("color: var(--md2html-accent)");
-    expect(declarationBlock(".md2html-index-back a:focus-visible,\n.md2html a:focus-visible"))
-      .toContain("outline: 3px solid var(--md2html-focus)");
+    expect(declarationBlock(".md2html-index-back a,\n.md2html a")).toContain(
+      "color: var(--md2html-accent)",
+    );
+    expect(
+      declarationBlock(".md2html-index-back a:focus-visible,\n.md2html a:focus-visible"),
+    ).toContain("outline: 3px solid var(--md2html-focus)");
     expect(declarationBlock(".md2html .md2html-index")).toContain("padding-left: 28px;");
   });
 
@@ -149,7 +185,9 @@ describe("DEFAULT_CSS", () => {
       const color = new RegExp(`--md2html-${name}: #([a-f0-9]{6})`).exec(block)![1]!;
       return [0.2126, 0.7152, 0.0722].reduce((total, weight, i) => {
         const value = parseInt(color.slice(2 * i, 2 * i + 2), 16) / 255;
-        return total + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+        return (
+          total + weight * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+        );
       }, 0);
     }
     for (const selector of [":root", 'html[data-md2html-theme="dark"]']) {
@@ -157,12 +195,13 @@ describe("DEFAULT_CSS", () => {
       for (const [color, backgrounds, minimum] of [
         ["focus", ["canvas", "surface"], 3],
         ["accent", ["surface", "code-surface"], 4.5],
-        ["mark-text", ["mark-surface"], 4.5]
+        ["mark-text", ["mark-surface"], 4.5],
       ] as const) {
         const foreground = luminance(block, color);
         for (const name of backgrounds) {
           const background = luminance(block, name);
-          const ratio = (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+          const ratio =
+            (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
           expect(ratio).toBeGreaterThanOrEqual(minimum);
         }
       }

@@ -6,5 +6,5 @@ export type {
   ConvertMarkdownFileResult,
   GenerateIndexResult,
   IndexPageEntry,
-  IndexPageOptions
+  IndexPageOptions,
 } from "./core/types.js";

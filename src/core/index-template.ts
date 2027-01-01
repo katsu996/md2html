@@ -8,7 +8,7 @@ const NO_ENTRIES_TEXT = "HTMLファイルはありません。";
 /** Builds the self-contained index page HTML from the collected entries. */
 export function buildIndexPageHtml(
   entries: readonly IndexPageEntry[],
-  options: Readonly<NormalizedIndexPageOptions>
+  options: Readonly<NormalizedIndexPageOptions>,
 ): string {
   const title = options.siteTitle ?? DEFAULT_INDEX_TITLE;
   return HtmlDocument.fromDocumentState({
@@ -17,7 +17,7 @@ export function buildIndexPageHtml(
     customCss: options.customCss,
     bodyHtml: indexBodyHtml(entries, title),
     title,
-    backLink: false
+    backLink: false,
   }).toString();
 }
 
@@ -29,9 +29,10 @@ function indexBodyHtml(entries: readonly IndexPageEntry[], title: string): strin
 
   const items = entries.map((entry) => {
     const timestamp = entry.createdAtText;
-    const time = timestamp === ""
-      ? ""
-      : `<time datetime="${escapeHtmlAttribute(timestamp.replace(" ", "T"))}">${escapeHtmlText(timestamp)}</time>`;
+    const time =
+      timestamp === ""
+        ? ""
+        : `<time datetime="${escapeHtmlAttribute(timestamp.replace(" ", "T"))}">${escapeHtmlText(timestamp)}</time>`;
     return `  <li><a href="${escapeHtmlAttribute(entry.href)}">${escapeHtmlText(entry.fileName)}</a>${time}</li>`;
   });
   return `${heading}\n<ul class="md2html-index">\n${items.join("\n")}\n</ul>`;

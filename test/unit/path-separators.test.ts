@@ -13,8 +13,9 @@ describe("platform path separators", () => {
     await writeFile(input, "# Test");
     await writeFile(article, "original");
     for (const suffix of new Set(["/", sep])) {
-      await expect(convertMarkdownFile(input, { output: article + suffix, force: true }))
-        .rejects.toMatchObject({ code: "INVALID_OPTION" });
+      await expect(
+        convertMarkdownFile(input, { output: article + suffix, force: true }),
+      ).rejects.toMatchObject({ code: "INVALID_OPTION" });
     }
     if (sep === "/") {
       await convertMarkdownFile(input, { output: `${article}\\` });

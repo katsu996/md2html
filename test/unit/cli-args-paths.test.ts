@@ -4,45 +4,85 @@ import { describe, expect, it } from "vitest";
 
 import manifest from "../../package.json" with { type: "json" };
 import { helpText, parseCliArguments, VERSION } from "../../src/cli/args.js";
-import {
-  defaultOutputPath,
-  inputBasenameWithoutExtension
-} from "../../src/utils/paths.js";
+import { defaultOutputPath, inputBasenameWithoutExtension } from "../../src/utils/paths.js";
 import { resolvePathPlan } from "../../src/cli/paths.js";
 import { temporaryDirectory } from "../helpers/temporary-directory.js";
 
 describe("CLI argument parsing", () => {
   it("parses every option, aliases, and repeated CSS in order", () => {
-    expect(parseCliArguments([
-      "input.md", "-o", "out.html", "--css", "first.css", "--css", "second.css", "--title", "T",
-      "--lang", "ja", "--no-default-css", "--allow-html", "--index", "--site-title", "Site", "-f"
-    ])).toEqual({
+    expect(
+      parseCliArguments([
+        "input.md",
+        "-o",
+        "out.html",
+        "--css",
+        "first.css",
+        "--css",
+        "second.css",
+        "--title",
+        "T",
+        "--lang",
+        "ja",
+        "--no-default-css",
+        "--allow-html",
+        "--index",
+        "--site-title",
+        "Site",
+        "-f",
+      ]),
+    ).toEqual({
       kind: "run",
       value: {
-        input: "input.md", output: "out.html", css: ["first.css", "second.css"], title: "T", lang: "ja",
-        defaultCss: false, allowHtml: true, index: true, siteTitle: "Site", stdout: false, force: true,
-        config: undefined, searchConfig: true
-      }
+        input: "input.md",
+        output: "out.html",
+        css: ["first.css", "second.css"],
+        title: "T",
+        lang: "ja",
+        defaultCss: false,
+        allowHtml: true,
+        index: true,
+        siteTitle: "Site",
+        stdout: false,
+        force: true,
+        config: undefined,
+        searchConfig: true,
+      },
     });
   });
 
   it("keeps index options off by default", () => {
     expect(parseCliArguments(["input.md"])).toEqual({
       kind: "run",
-      value: expect.objectContaining({ index: false, siteTitle: undefined })
+      value: expect.objectContaining({ index: false, siteTitle: undefined }),
     });
   });
 
   it("keeps config-overridable values unset and parses config controls", () => {
-    expect(parseCliArguments([
-      "input.md", "--default-css", "--no-allow-html", "--config", "custom.json"
-    ])).toEqual({
+    expect(
+      parseCliArguments([
+        "input.md",
+        "--default-css",
+        "--no-allow-html",
+        "--config",
+        "custom.json",
+      ]),
+    ).toEqual({
       kind: "run",
       value: {
-        input: "input.md", output: undefined, css: undefined, title: undefined, lang: undefined,
-        defaultCss: true, allowHtml: false, index: false, siteTitle: undefined, stdout: false, force: false,
-        config: "custom.json", searchConfig: true
-      }
+        input: "input.md",
+        output: undefined,
+        css: undefined,
+        title: undefined,
+        lang: undefined,
+        defaultCss: true,
+        allowHtml: false,
+        index: false,
+        siteTitle: undefined,
+        stdout: false,
+        force: false,
+        config: "custom.json",
+        searchConfig: true,
+      },
     });
   });
 
@@ -65,7 +105,7 @@ describe("CLI argument parsing", () => {
     [["one.md", "--stdout", "--index"], "--index cannot be used"],
     [["one.md", "--config", "a.json", "--no-config"], "cannot be used together"],
     [["one.md", "--default-css", "--no-default-css"], "cannot be used together"],
-    [["one.md", "--allow-html", "--no-allow-html"], "cannot be used together"]
+    [["one.md", "--allow-html", "--no-allow-html"], "cannot be used together"],
   ])("rejects invalid CLI syntax %#", (args, message) => {
     expect(() => parseCliArguments(args)).toThrow(message);
   });
@@ -88,21 +128,43 @@ describe("CLI path policy", () => {
     await writeFile(css, "p {}", "utf8");
 
     const plan = await resolvePathPlan({
-      input, output: join(directory, ".", "output.html"), css: [css], index: false, stdout: false,
-      cssBaseDirectory: directory, configPath: undefined
+      input,
+      output: join(directory, ".", "output.html"),
+      css: [css],
+      index: false,
+      stdout: false,
+      cssBaseDirectory: directory,
+      configPath: undefined,
     });
     expect(plan.inputPath).toBe(resolve(input));
-    expect(plan).toMatchObject({ stdout: false, outputPath: join(await realpath(directory), "output.html") });
+    expect(plan).toMatchObject({
+      stdout: false,
+      outputPath: join(await realpath(directory), "output.html"),
+    });
     expect(plan.cssFiles).toMatchObject([{ path: resolve(css), displayName: css }]);
 
-    await expect(resolvePathPlan({
-      input, output: join(directory, "nested", "..", "input file.md"), css: [], index: false, stdout: false,
-      cssBaseDirectory: directory, configPath: undefined
-    })).rejects.toMatchObject({ code: "INVALID_OPTION" });
-    await expect(resolvePathPlan({
-      input, output: css, css: [css], index: false, stdout: false,
-      cssBaseDirectory: directory, configPath: undefined
-    })).rejects.toThrow("must not be the input Markdown or a CSS input file");
+    await expect(
+      resolvePathPlan({
+        input,
+        output: join(directory, "nested", "..", "input file.md"),
+        css: [],
+        index: false,
+        stdout: false,
+        cssBaseDirectory: directory,
+        configPath: undefined,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    await expect(
+      resolvePathPlan({
+        input,
+        output: css,
+        css: [css],
+        index: false,
+        stdout: false,
+        cssBaseDirectory: directory,
+        configPath: undefined,
+      }),
+    ).rejects.toThrow("must not be the input Markdown or a CSS input file");
   });
 
   it("blocks symlink aliases of an existing protected file", async () => {
@@ -112,10 +174,17 @@ describe("CLI path policy", () => {
     await writeFile(input, "# Input", "utf8");
     await symlink(input, outputAlias);
 
-    await expect(resolvePathPlan({
-      input, output: outputAlias, css: [], index: false, stdout: false,
-      cssBaseDirectory: directory, configPath: undefined
-    })).rejects.toThrow("must not be the input Markdown");
+    await expect(
+      resolvePathPlan({
+        input,
+        output: outputAlias,
+        css: [],
+        index: false,
+        stdout: false,
+        cssBaseDirectory: directory,
+        configPath: undefined,
+      }),
+    ).rejects.toThrow("must not be the input Markdown");
     expect(await realpath(outputAlias)).toBe(await realpath(input));
   });
 });

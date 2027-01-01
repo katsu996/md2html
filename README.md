@@ -38,14 +38,14 @@ const html = convertMdToHtml("# Hello")
 
 ### `convertMdToHtml(markdown, options)`
 
-| option       | 既定値                      | 内容                                   |
-| ------------ | --------------------------- | -------------------------------------- |
-| `title`      | H1または`Markdown Document` | HTMLの`title`                          |
-| `lang`       | `und`                       | 文書言語タグ                           |
-| `defaultCss` | `true`                      | 既定の記事CSSを含めるか                |
-| `customCss`  | `[]`                        | 文字列または文字列配列の追加CSS        |
-| `rawHtml`    | `escape`                    | `escape` または `allow`                |
-| `gfm`        | `true`                      | table、取り消し線、task list等を有効化 |
+| option       | 既定値                      | 内容                                          |
+| ------------ | --------------------------- | --------------------------------------------- |
+| `title`      | H1または`Markdown Document` | HTMLの`title`                                 |
+| `lang`       | `und`                       | 文書言語タグ                                  |
+| `defaultCss` | `true`                      | 既定の記事CSSを含めるか                       |
+| `customCss`  | `[]`                        | 文字列または文字列配列の追加CSS               |
+| `rawHtml`    | `escape`                    | `escape` または `allow`                       |
+| `gfm`        | `true`                      | table、取り消し線、task list等を有効化        |
 | `breaks`     | `false`                     | `gfm`の設定にかかわらず単一改行を`<br>`へ変換 |
 
 見出しには、インライン装飾を除いたテキストの空白を`-`に置き換えたIDを付けます。大文字・小文字は維持し、重複時は`-2`、`-3`と連番を付けます。例えば`## 見出し`へは`[移動](#見出し)`でリンクできます。空の見出しは`heading`、テーマや脚注の予約名は`heading-`を付けたIDになります。
@@ -62,22 +62,22 @@ GFM有効時は装飾内の自動リンクも認識します。`++連絡先: dev
 
 `convertMarkdownFile()`と`generateIndex()`は、さらに次の安定エラーコードを返します。
 
-| コード | 発生条件 |
-| ------ | -------- |
-| `FILE_READ_FAILED` | 入力Markdownファイルの読み込みに失敗 |
-| `FILE_WRITE_FAILED` | 出力HTML・目次ファイルの書き込みに失敗。既存出力が`force`なしで存在する場合も含む |
-| `INDEX_GENERATION_FAILED` | 目次生成時のフォルダ読み取り（`readdir`）に失敗 |
+| コード                    | 発生条件                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| `FILE_READ_FAILED`        | 入力Markdownファイルの読み込みに失敗                                              |
+| `FILE_WRITE_FAILED`       | 出力HTML・目次ファイルの書き込みに失敗。既存出力が`force`なしで存在する場合も含む |
+| `INDEX_GENERATION_FAILED` | 目次生成時のフォルダ読み取り（`readdir`）に失敗                                   |
 
 ### `convertMarkdownFile(inputPath, options)`
 
 MarkdownファイルをHTMLファイルへ変換するNode.js向けAPIです。
 
-| option      | 既定値                  | 内容                                                    |
-| ----------- | ----------------------- | -------------------------------------------------------- |
-| `output`    | 入力と同フォルダの`.html` | 出力先HTMLパス                                          |
-| `force`     | `false`                 | 既存出力HTMLの上書き許可（目次には適用されない）          |
-| `index`     | `false`                 | 変換成功後に出力先フォルダの目次（`index.html`）を更新    |
-| `siteTitle` | `目次`                  | 目次ページのタイトル・見出し（`index: true`時に有効）     |
+| option      | 既定値                    | 内容                                                   |
+| ----------- | ------------------------- | ------------------------------------------------------ |
+| `output`    | 入力と同フォルダの`.html` | 出力先HTMLパス                                         |
+| `force`     | `false`                   | 既存出力HTMLの上書き許可（目次には適用されない）       |
+| `index`     | `false`                   | 変換成功後に出力先フォルダの目次（`index.html`）を更新 |
+| `siteTitle` | `目次`                    | 目次ページのタイトル・見出し（`index: true`時に有効）  |
 
 `index`を有効にした出力HTMLには「目次へ戻る」リンクが追加されます。`ConvertOptions`（`title`、`lang`、`defaultCss`、`customCss`等）も指定でき、`lang`・`defaultCss`・`customCss`は目次ページへも引き継がれます。
 
@@ -91,16 +91,16 @@ MarkdownファイルをHTMLファイルへ変換するNode.js向けAPIです。
 
 ```ts
 const result = await generateIndex("./public", { siteTitle: "資料一覧" });
-console.log(result.indexPath);  // ./public/index.html
-console.log(result.entries);    // ファイル名・href・作成日時の一覧（昇順）
+console.log(result.indexPath); // ./public/index.html
+console.log(result.entries); // ファイル名・href・作成日時の一覧（昇順）
 ```
 
-| option       | 既定値  | 内容                                     |
-| ------------ | ------- | ------------------------------------------ |
-| `siteTitle`  | `目次`  | 目次ページのタイトル・見出し              |
-| `lang`       | `und`   | 目次ページの言語タグ                      |
-| `defaultCss` | `true`  | 既定CSS（テーマ切替含む）の適用           |
-| `customCss`  | `[]`    | 追加CSS                                   |
+| option       | 既定値 | 内容                            |
+| ------------ | ------ | ------------------------------- |
+| `siteTitle`  | `目次` | 目次ページのタイトル・見出し    |
+| `lang`       | `und`  | 目次ページの言語タグ            |
+| `defaultCss` | `true` | 既定CSS（テーマ切替含む）の適用 |
+| `customCss`  | `[]`   | 追加CSS                         |
 
 目次は出力先フォルダ直下に実在する`.html`（`index.html`自身を除く）をファイル名昇順で掲載し、エントリにはリンクとローカル時刻の作成日時（`YYYY-MM-DD HH:mm`）を表示します。手作業で作成したHTMLや対応するMarkdownを持たないHTMLも掲載対象です。詳細は[目次機能の要件定義](docs/INDEX_REQUIREMENTS.md)と[詳細設計](docs/INDEX_DESIGN.md)を参照してください。
 
@@ -126,23 +126,23 @@ cat input.md | md2html - --stdout > output.html
 md2html docs/report.md --index --site-title 資料一覧
 ```
 
-| option                 | short       | 内容                               |
-| ---------------------- | ----------- | ---------------------------------- |
-| `--output <path>`      | `-o`        | 出力HTMLファイル                   |
-| `--css <path>`         |             | UTF-8のCSSファイル。複数指定可     |
-| `--title <text>`       |             | HTMLタイトル                       |
-| `--lang <tag>`         |             | 文書言語                           |
-| `--default-css`        |             | 設定にかかわらず既定CSSを使用      |
-| `--no-default-css`     |             | 既定CSSを省略                      |
-| `--allow-html`         |             | Markdown中の生HTMLを許可           |
-| `--no-allow-html`      |             | 設定にかかわらず生HTMLをエスケープ |
-| `--config <path>`      |             | 指定したJSON設定を使用             |
-| `--no-config`          |             | 設定ファイルの自動探索を無効化     |
-| `--stdout`             |             | HTMLを標準出力へ出力               |
+| option                 | short       | 内容                                                                    |
+| ---------------------- | ----------- | ----------------------------------------------------------------------- |
+| `--output <path>`      | `-o`        | 出力HTMLファイル                                                        |
+| `--css <path>`         |             | UTF-8のCSSファイル。複数指定可                                          |
+| `--title <text>`       |             | HTMLタイトル                                                            |
+| `--lang <tag>`         |             | 文書言語                                                                |
+| `--default-css`        |             | 設定にかかわらず既定CSSを使用                                           |
+| `--no-default-css`     |             | 既定CSSを省略                                                           |
+| `--allow-html`         |             | Markdown中の生HTMLを許可                                                |
+| `--no-allow-html`      |             | 設定にかかわらず生HTMLをエスケープ                                      |
+| `--config <path>`      |             | 指定したJSON設定を使用                                                  |
+| `--no-config`          |             | 設定ファイルの自動探索を無効化                                          |
+| `--stdout`             |             | HTMLを標準出力へ出力                                                    |
 | `--index`              |             | `.html`への変換成功後に出力先フォルダの目次（`index.html`）を作成・更新 |
-| `--site-title <text>`  |             | 目次ページのタイトル・見出し（既定: 目次） |
-| `--force`              | `-f`        | 既存の出力ファイルを置換           |
-| `--help` / `--version` | `-h` / `-v` | ヘルプ / バージョン                |
+| `--site-title <text>`  |             | 目次ページのタイトル・見出し（既定: 目次）                              |
+| `--force`              | `-f`        | 既存の出力ファイルを置換                                                |
+| `--help` / `--version` | `-h` / `-v` | ヘルプ / バージョン                                                     |
 
 入力パス、`--output`、`--css`、`--config`に空文字列は指定できません。標準入力を読む前に終了コード2で拒否します。
 
@@ -238,7 +238,7 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 依存と公開・実行環境を表す群です。
 
 - `dependencies`: `marked` のみ。`src/browser.ts`からNode.jsのファイル入出力処理を除外し、ブラウザ向けバンドルにNode.js組み込みモジュールが入らないことを検証します。
-- `devDependencies`: ビルド・検証用（`typescript`、`vitest`、`eslint`、`tsdown`、`publint`、`@arethetypeswrong/core` 等）。HTML文字参照のデコーダー（`entities/decode`）はライセンス表記とともに各成果物に組み込みます。
+- `devDependencies`: ビルド・検証用（`typescript`、`vitest`、`oxlint`、`oxfmt`、`tsdown`、`publint`、`@arethetypeswrong/core` 等）。HTML文字参照のデコーダー（`entities/decode`）はライセンス表記とともに各成果物に組み込みます。
 - `repository`、`engines`（Node.js・pnpm固定）、`devEngines`、`publishConfig`（`access: public`）、`packageManager`（pnpm固定）
 
 `devDependencies` → `package` → `dependencies` という参照の橋は設定上不可避であり、コード分割の対象外です。ランタイム依存を追加する場合は Group C の方針（browser bundleへの混入有無、R-06の確認項目）に照らして検討してください。

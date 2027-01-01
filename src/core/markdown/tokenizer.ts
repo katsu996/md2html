@@ -4,7 +4,9 @@ import type { RawHtmlMode } from "../types.js";
 import { decorationDelimiters } from "./inline-decorations.js";
 
 // Stop at Marked's own boundaries instead of rescanning the rest of a paragraph per token.
-const delimiters = decorationDelimiters.map((delimiter) => delimiter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+const delimiters = decorationDelimiters.map((delimiter) =>
+  delimiter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
+);
 const boundary = new RegExp([/(?<marked>[\\<![`*_])|\n/u.source, ...delimiters].join("|"), "u");
 const gfmBoundary = new RegExp(`${boundary.source}|(?<autolink>(?:https?|ftp)://|www\\.|@)`, "iu");
 
@@ -13,7 +15,11 @@ function inlineTextPrefix(src: string, gfm: boolean, breaks: boolean): string {
   if (!next || next.groups?.marked) return src;
   let end = next.index + 1;
   // Marked needs the entire local part for addresses such as dev++alerts@example.org.
-  if (gfm && (next[0] === "++" || next[0].toLowerCase() === "www.") && Lexer.rules.inline.gfm.url.test(src.slice(end))) {
+  if (
+    gfm &&
+    (next[0] === "++" || next[0].toLowerCase() === "www.") &&
+    Lexer.rules.inline.gfm.url.test(src.slice(end))
+  ) {
     return src;
   }
   if (next.groups?.autolink) return src.slice(0, end + next[0].length);
@@ -41,14 +47,20 @@ export class MarkdownTokenizer extends Tokenizer {
   }
 
   // Marked strips backslashes before rendering. Keep literal ampersands through the one HTML decode.
-  private preserveEscapedAmpersands(token: Tokens.Link | Tokens.Image | Tokens.Def, pattern: RegExp) {
+  private preserveEscapedAmpersands(
+    token: Tokens.Link | Tokens.Image | Tokens.Def,
+    pattern: RegExp,
+  ) {
     if (!token.raw.includes("\\&")) return;
     const match = pattern.exec(token.raw);
     const href = match?.[2];
     const title = match?.[3];
-    const unescape = (value: string) => value.replace(this.rules.inline.anyPunctuation,
-      (_, char: string) => char === "&" ? "&amp;" : char);
-    if (href?.includes("\\&")) token.href = unescape(href.replace(this.rules.other.hrefBrackets, "$1"));
+    const unescape = (value: string) =>
+      value.replace(this.rules.inline.anyPunctuation, (_, char: string) =>
+        char === "&" ? "&amp;" : char,
+      );
+    if (href?.includes("\\&"))
+      token.href = unescape(href.replace(this.rules.other.hrefBrackets, "$1"));
     if (title?.includes("\\&")) token.title = unescape(title.slice(1, -1));
   }
 
@@ -89,6 +101,8 @@ export class MarkdownTokenizer extends Tokenizer {
   }
 
   override inlineText(src: string) {
-    return super.inlineText(inlineTextPrefix(src, this.options.gfm === true, this.options.breaks === true));
+    return super.inlineText(
+      inlineTextPrefix(src, this.options.gfm === true, this.options.breaks === true),
+    );
   }
 }

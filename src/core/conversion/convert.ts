@@ -5,8 +5,15 @@ import { normalizeConvertOptions, normalizeMarkdown } from "../normalize.js";
 import type { ConvertOptions, NormalizedConvertOptions } from "../types.js";
 
 /** Converts Markdown into a mutable, complete HTML document. */
-export function convertMdToHtml(markdown: string, options?: Readonly<ConvertOptions>): HtmlDocument {
-  return convertMarkdown(normalizeMarkdown(markdown), normalizeConvertOptions(options), "Markdown Document");
+export function convertMdToHtml(
+  markdown: string,
+  options?: Readonly<ConvertOptions>,
+): HtmlDocument {
+  return convertMarkdown(
+    normalizeMarkdown(markdown),
+    normalizeConvertOptions(options),
+    "Markdown Document",
+  );
 }
 
 /** @internal Shared conversion use-case used by the Node.js CLI and file conversion API. */
@@ -14,7 +21,7 @@ export function convertMarkdown(
   markdown: string,
   options: NormalizedConvertOptions,
   fallbackTitle: string,
-  backLink = false
+  backLink = false,
 ): HtmlDocument {
   try {
     const { bodyHtml, titleCandidate } = renderMarkdown(markdown, options);
@@ -24,7 +31,7 @@ export function convertMarkdown(
       customCss: options.customCss,
       bodyHtml,
       title: options.title ?? (titleCandidate || fallbackTitle),
-      backLink
+      backLink,
     });
   } catch (error) {
     if (error instanceof Md2HtmlError) {

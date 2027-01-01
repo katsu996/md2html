@@ -5,20 +5,28 @@ import { safeOptions } from "../helpers/markdown.js";
 
 describe("Footnotes", () => {
   it("renders referenced footnotes as a trailing section with backrefs", () => {
-    const html = renderMarkdown("本文[^1]です。\n\n[^1]: 注釈テキスト\n\n次の段落\n", safeOptions).bodyHtml;
+    const html = renderMarkdown(
+      "本文[^1]です。\n\n[^1]: 注釈テキスト\n\n次の段落\n",
+      safeOptions,
+    ).bodyHtml;
     expect(html).toContain(
-      '<sup class="md2html-footnote-ref" id="fnref-1"><a href="#fn-1" aria-describedby="fn-1">[1]</a></sup>'
+      '<sup class="md2html-footnote-ref" id="fnref-1"><a href="#fn-1" aria-describedby="fn-1">[1]</a></sup>',
     );
     expect(html).toMatch(/次の段落.*<section class="md2html-footnotes"/su);
     expect(html).toContain('<li id="fn-1">');
     expect(html).toContain("注釈テキスト");
-    expect(html).toContain('<a class="md2html-footnote-backref" href="#fnref-1" aria-label="脚注1の参照へ戻る">↩</a>');
+    expect(html).toContain(
+      '<a class="md2html-footnote-backref" href="#fnref-1" aria-label="脚注1の参照へ戻る">↩</a>',
+    );
     expect(html).not.toContain("[^1]:");
   });
 
   it("numbers footnotes by order of first reference", () => {
-    const html = renderMarkdown("B[^two] A[^one]\n\n[^one]: first\n[^two]: second\n", safeOptions).bodyHtml;
-    expect(html).toContain('[2]</a></sup>');
+    const html = renderMarkdown(
+      "B[^two] A[^one]\n\n[^one]: first\n[^two]: second\n",
+      safeOptions,
+    ).bodyHtml;
+    expect(html).toContain("[2]</a></sup>");
     expect(html).toContain('id="fnref-1"');
     expect(html).toMatch(/<li id="fn-1">\s*<p>second.*<li id="fn-2">\s*<p>first/su);
   });
@@ -71,7 +79,10 @@ describe("Footnotes", () => {
   });
 
   it("recognizes up to three spaces before a definition but leaves code alone", () => {
-    const html = renderMarkdown("A[^a] B[^b] C[^c]\n\n    [^c]: code\n\n [^a]: one\n   [^b]: two words", safeOptions).bodyHtml;
+    const html = renderMarkdown(
+      "A[^a] B[^b] C[^c]\n\n    [^c]: code\n\n [^a]: one\n   [^b]: two words",
+      safeOptions,
+    ).bodyHtml;
     expect(html).toContain("<p>one ");
     expect(html).toContain("<p>two words ");
     expect(html).toContain("C[^c]");
@@ -91,7 +102,10 @@ describe("Footnotes", () => {
   });
 
   it("keeps indented continuation paragraphs inside the note", () => {
-    const html = renderMarkdown("本文[^n]\n\n[^n]: 一行目\n\n    二行目\n\t三行目\n\n次の段落", safeOptions).bodyHtml;
+    const html = renderMarkdown(
+      "本文[^n]\n\n[^n]: 一行目\n\n    二行目\n\t三行目\n\n次の段落",
+      safeOptions,
+    ).bodyHtml;
     expect(html).toContain("<p>次の段落</p>");
     expect(html).toContain("<p>一行目</p>\n<p>二行目\n三行目");
     expect(html).not.toContain("<pre>");
@@ -113,16 +127,25 @@ describe("Footnotes", () => {
   });
 
   it("keeps references inside links literal without numbering them", () => {
-    const html = renderMarkdown("[前[^a]後](./doc) 本文[^b]\n\n[^a]: unused\n[^b]: used", safeOptions).bodyHtml;
+    const html = renderMarkdown(
+      "[前[^a]後](./doc) 本文[^b]\n\n[^a]: unused\n[^b]: used",
+      safeOptions,
+    ).bodyHtml;
     expect(html).toContain('<a href="./doc">前[^a]後</a>');
     expect(html).not.toContain("unused");
     expect(html).toContain('id="fnref-1"');
   });
 
-  it.each(["![icon](icon.png)", "![icon][i]"])("keeps notes after %s inside the link literal", (image) => {
-    const html = renderMarkdown(`[${image} 前[^n]後](doc)\n\n[i]: icon.png\n\n[^n]: unused`, safeOptions).bodyHtml;
-    expect(html).toBe('<p><a href="doc"><img src="icon.png" alt="icon"> 前[^n]後</a></p>\n');
-  });
+  it.each(["![icon](icon.png)", "![icon][i]"])(
+    "keeps notes after %s inside the link literal",
+    (image) => {
+      const html = renderMarkdown(
+        `[${image} 前[^n]後](doc)\n\n[i]: icon.png\n\n[^n]: unused`,
+        safeOptions,
+      ).bodyHtml;
+      expect(html).toBe('<p><a href="doc"><img src="icon.png" alt="icon"> 前[^n]後</a></p>\n');
+    },
+  );
 
   it("does not convert references inside code spans", () => {
     const html = renderMarkdown("`[^1]`\n\n[^1]: note\n", safeOptions).bodyHtml;
@@ -131,7 +154,10 @@ describe("Footnotes", () => {
   });
 
   it("escapes raw HTML in footnote content under the escape policy", () => {
-    const html = renderMarkdown("本文[^n]\n\n[^n]: <script>alert(1)</script>\n", safeOptions).bodyHtml;
+    const html = renderMarkdown(
+      "本文[^n]\n\n[^n]: <script>alert(1)</script>\n",
+      safeOptions,
+    ).bodyHtml;
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
   });

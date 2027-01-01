@@ -2,7 +2,15 @@ import type { Dirent } from "node:fs";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { fromDirectory, HTML_EXTENSION, INDEX_FILE_NAME, isNonEmptyPath, pathSegments, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
+import {
+  fromDirectory,
+  HTML_EXTENSION,
+  INDEX_FILE_NAME,
+  isNonEmptyPath,
+  pathSegments,
+  prepareOutput,
+  type ProtectedInput,
+} from "../../utils/paths.js";
 import { writeFileAtomically } from "../../utils/atomic-write.js";
 import { buildIndexPageHtml } from "../index-template.js";
 import { Md2HtmlError } from "../conversion/errors.js";
@@ -11,7 +19,7 @@ import type {
   GenerateIndexResult,
   IndexPageEntry,
   IndexPageOptions,
-  NormalizedIndexPageOptions
+  NormalizedIndexPageOptions,
 } from "../types.js";
 
 /**
@@ -21,7 +29,7 @@ import type {
  */
 export async function generateIndex(
   folderPath: string,
-  options?: Readonly<IndexPageOptions>
+  options?: Readonly<IndexPageOptions>,
 ): Promise<GenerateIndexResult> {
   if (!isNonEmptyPath(folderPath)) {
     throw new Md2HtmlError("INVALID_ARGUMENT", "Folder path must be a non-empty string.");
@@ -39,7 +47,7 @@ export async function writeIndex(
   directory: string,
   normalizedOptions: NormalizedIndexPageOptions,
   folderPath: string,
-  protectedInputs?: readonly ProtectedInput[]
+  protectedInputs?: readonly ProtectedInput[],
 ): Promise<GenerateIndexResult> {
   async function publish() {
     const entries = await collectIndexEntries(directory);
@@ -68,7 +76,11 @@ async function resolveFolder(path: string): Promise<string> {
   try {
     return await realpath(fromDirectory(process.cwd(), path));
   } catch (error) {
-    throw new Md2HtmlError("INDEX_GENERATION_FAILED", `Cannot read folder for index generation: ${path}`, error);
+    throw new Md2HtmlError(
+      "INDEX_GENERATION_FAILED",
+      `Cannot read folder for index generation: ${path}`,
+      error,
+    );
   }
 }
 
@@ -84,14 +96,15 @@ export async function collectIndexEntries(folderPath: string): Promise<IndexPage
     throw new Md2HtmlError(
       "INDEX_GENERATION_FAILED",
       `Cannot read folder for index generation: ${folderPath}`,
-      error
+      error,
     );
   }
 
   const indexPath = join(folderPath, INDEX_FILE_NAME);
   // An exact entry (including a symlink) is replaced by name, not by its referent.
   const indexRealPath = dirents.some((entry) => entry.name === INDEX_FILE_NAME)
-    ? undefined : await resolveRealPath(indexPath);
+    ? undefined
+    : await resolveRealPath(indexPath);
 
   const fileNames: string[] = [];
   for (const dirent of dirents) {
@@ -99,8 +112,11 @@ export async function collectIndexEntries(folderPath: string): Promise<IndexPage
     if (!dirent.isFile() || !HTML_EXTENSION.test(fileName) || fileName === INDEX_FILE_NAME) {
       continue;
     }
-    if (indexRealPath !== undefined && fileName.toLowerCase() === INDEX_FILE_NAME
-      && (await resolveRealPath(join(folderPath, fileName))) === indexRealPath) {
+    if (
+      indexRealPath !== undefined &&
+      fileName.toLowerCase() === INDEX_FILE_NAME &&
+      (await resolveRealPath(join(folderPath, fileName))) === indexRealPath
+    ) {
       continue;
     }
     fileNames.push(fileName);
@@ -112,15 +128,17 @@ export async function collectIndexEntries(folderPath: string): Promise<IndexPage
   const batchSize = 16;
   for (let i = 0; i < fileNames.length; i += batchSize) {
     const batch = fileNames.slice(i, i + batchSize);
-    const results = await Promise.all(batch.map(async (fileName) => {
-      const createdAt = await readCreationTime(join(folderPath, fileName));
-      return {
-        fileName,
-        href: encodeURIComponent(fileName),
-        createdAt,
-        createdAtText: createdAt === undefined ? "" : formatLocalTimestamp(createdAt)
-      };
-    }));
+    const results = await Promise.all(
+      batch.map(async (fileName) => {
+        const createdAt = await readCreationTime(join(folderPath, fileName));
+        return {
+          fileName,
+          href: encodeURIComponent(fileName),
+          createdAt,
+          createdAtText: createdAt === undefined ? "" : formatLocalTimestamp(createdAt),
+        };
+      }),
+    );
     entries.push(...results);
   }
   return entries;

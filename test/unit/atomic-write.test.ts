@@ -37,11 +37,12 @@ describe("writeFileAtomically", () => {
           return handle;
         });
       }
-      await expect(writeFileAtomically({ outputPath, content, force: true }))
-        .rejects.toMatchObject({ code: "FILE_WRITE_FAILED", cause });
+      await expect(writeFileAtomically({ outputPath, content, force: true })).rejects.toMatchObject(
+        { code: "FILE_WRITE_FAILED", cause },
+      );
       expect(await readFile(outputPath, "utf8")).toBe("OLD OUTPUT");
       expect((await readdir(directory)).sort()).toEqual([".unrelated.md2html-tmp", "output.html"]);
-    }
+    },
   );
 
   it("preserves an output created just before publication and reports the collision", async () => {
@@ -51,8 +52,13 @@ describe("writeFileAtomically", () => {
       await writeFile(outputPath, "other writer");
       await link(from, to);
     });
-    await expect(writeFileAtomically({ outputPath, content, force: false, displayName: "output.html" }))
-      .rejects.toMatchObject({ code: "FILE_WRITE_FAILED", message: "Output file already exists: output.html", cause: { code: "EEXIST" } });
+    await expect(
+      writeFileAtomically({ outputPath, content, force: false, displayName: "output.html" }),
+    ).rejects.toMatchObject({
+      code: "FILE_WRITE_FAILED",
+      message: "Output file already exists: output.html",
+      cause: { code: "EEXIST" },
+    });
     expect(await readFile(outputPath, "utf8")).toBe("other writer");
     expect(await readdir(directory)).toEqual(["output.html"]);
   });
@@ -71,6 +77,8 @@ describe("writeFileAtomically", () => {
     vi.mocked(unlink).mockRejectedValueOnce(new Error("simulated cleanup failure"));
     await writeFileAtomically({ outputPath, content, force: false });
     expect(await readFile(outputPath, "utf8")).toBe(content);
-    expect((await readdir(directory)).filter((name) => name.endsWith(".md2html-tmp"))).toHaveLength(1);
+    expect((await readdir(directory)).filter((name) => name.endsWith(".md2html-tmp"))).toHaveLength(
+      1,
+    );
   });
 });

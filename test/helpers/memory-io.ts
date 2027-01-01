@@ -7,10 +7,20 @@ export function memoryIo(input = "") {
   return {
     io: {
       stdin: stdin(),
-      stdout: { write: (value: string) => { stdout += value; return true; } },
-      stderr: { write: (value: string) => { stderr += value; return true; } }
+      stdout: {
+        write: (value: string) => {
+          stdout += value;
+          return true;
+        },
+      },
+      stderr: {
+        write: (value: string) => {
+          stderr += value;
+          return true;
+        },
+      },
     },
     stdout: () => stdout,
-    stderr: () => stderr
+    stderr: () => stderr,
   };
 }

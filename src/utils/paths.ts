@@ -24,7 +24,9 @@ export function fromDirectory(directory: string, path: string): string {
 
 export function defaultOutputPath(inputPath: string): string {
   const extension = extname(inputPath);
-  return extension.length === 0 ? `${inputPath}.html` : `${inputPath.slice(0, -extension.length)}.html`;
+  return extension.length === 0
+    ? `${inputPath}.html`
+    : `${inputPath.slice(0, -extension.length)}.html`;
 }
 
 export function inputBasenameWithoutExtension(inputPath: string): string {
@@ -48,15 +50,21 @@ async function ignoresCase(directory: string): Promise<boolean> {
   const handle = await open(probe, "wx", 0o600);
   try {
     await handle.close();
-    return await fileIdentity(join(directory, name.toUpperCase())) !== undefined;
+    return (await fileIdentity(join(directory, name.toUpperCase()))) !== undefined;
   } finally {
     await unlink(probe);
   }
 }
 
 async function checkIndexDestination(directory: string, articleName: string): Promise<string> {
-  if (articleName === INDEX_FILE_NAME || (articleName.toLowerCase() === INDEX_FILE_NAME && await ignoresCase(directory))) {
-    throw new Md2HtmlError("INVALID_OPTION", "--output cannot be index.html when --index is enabled; the index page would overwrite the converted HTML.");
+  if (
+    articleName === INDEX_FILE_NAME ||
+    (articleName.toLowerCase() === INDEX_FILE_NAME && (await ignoresCase(directory)))
+  ) {
+    throw new Md2HtmlError(
+      "INVALID_OPTION",
+      "--output cannot be index.html when --index is enabled; the index page would overwrite the converted HTML.",
+    );
   }
   const path = join(directory, INDEX_FILE_NAME);
   // rename replaces a symlink itself, even if the link points to a directory.
@@ -76,7 +84,10 @@ function outputFileName(output: string, index: boolean): string {
     throw new Md2HtmlError("INVALID_OPTION", "Output must be a file path.");
   }
   if (index && !HTML_EXTENSION.test(name)) {
-    throw new Md2HtmlError("INVALID_OPTION", "Output must have a .html extension when index generation is enabled.");
+    throw new Md2HtmlError(
+      "INVALID_OPTION",
+      "Output must have a .html extension when index generation is enabled.",
+    );
   }
   return name;
 }
@@ -92,7 +103,8 @@ async function resolveDestinations(output: string, index: boolean) {
     for (const path of destinations) {
       const id = await fileIdentity(path);
       if (id === undefined) continue;
-      if (identities.has(id)) throw new Md2HtmlError("INVALID_OPTION", "Output and index must be different files.");
+      if (identities.has(id))
+        throw new Md2HtmlError("INVALID_OPTION", "Output and index must be different files.");
       identities.add(id);
     }
     return { target, identities };
@@ -109,19 +121,28 @@ export interface ProtectedInput {
 }
 
 /** Resolve both write destinations and reject collisions before publishing either file. */
-export async function prepareOutput(output: string, index: boolean, inputs: readonly ProtectedInput[]): Promise<string> {
+export async function prepareOutput(
+  output: string,
+  index: boolean,
+  inputs: readonly ProtectedInput[],
+): Promise<string> {
   const { target, identities } = await resolveDestinations(output, index);
   for (const { path, displayName, kind } of inputs) {
     let id: string | undefined;
     try {
       id = await fileIdentity(path);
     } catch (error) {
-      throw new Md2HtmlError("FILE_READ_FAILED", `Cannot read ${kind} file: ${displayName ?? path}`, error);
+      throw new Md2HtmlError(
+        "FILE_READ_FAILED",
+        `Cannot read ${kind} file: ${displayName ?? path}`,
+        error,
+      );
     }
     if (id && identities.has(id)) {
-      const protectedFile = kind === "configuration"
-        ? "the active configuration file"
-        : "the input Markdown or a CSS input file";
+      const protectedFile =
+        kind === "configuration"
+          ? "the active configuration file"
+          : "the input Markdown or a CSS input file";
       throw new Md2HtmlError("INVALID_OPTION", `Output path must not be ${protectedFile}.`);
     }
   }
