@@ -43,7 +43,9 @@ describe("convertMarkdownFile", () => {
       process.chdir(cwd);
     }
     expect(await readFile(join(other, "index.html"), "utf8")).toBe("protected");
-    expect(await readFile(join(directory, "article.html"), "utf8")).toContain("<title>Original</title>");
+    expect(await readFile(join(directory, "article.html"), "utf8")).toContain(
+      "<title>Original</title>",
+    );
     expect(await readFile(join(directory, "index.html"), "utf8")).toContain('href="article.html"');
   });
 
@@ -75,12 +77,11 @@ describe("convertMarkdownFile", () => {
     const directory = await temporaryDirectory();
     const input = join(directory, "input.md");
     const output = join(directory, "existing.html");
-    await Promise.all([
-      writeFile(input, "# Input", "utf8"),
-      writeFile(output, "previous", "utf8")
-    ]);
+    await Promise.all([writeFile(input, "# Input", "utf8"), writeFile(output, "previous", "utf8")]);
 
-    await expect(convertMarkdownFile(input, { output })).rejects.toMatchObject({ code: "FILE_WRITE_FAILED" });
+    await expect(convertMarkdownFile(input, { output })).rejects.toMatchObject({
+      code: "FILE_WRITE_FAILED",
+    });
     expect(await readFile(output, "utf8")).toBe("previous");
 
     const result = await convertMarkdownFile(input, { output, force: true });
@@ -95,10 +96,12 @@ describe("convertMarkdownFile", () => {
     const alias = join(directory, "alias.md");
     await symlink(input, alias);
 
-    await expect(convertMarkdownFile(input, { output: input, force: true }))
-      .rejects.toMatchObject({ code: "INVALID_OPTION" });
-    await expect(convertMarkdownFile(input, { output: alias, force: true }))
-      .rejects.toMatchObject({ code: "INVALID_OPTION" });
+    await expect(convertMarkdownFile(input, { output: input, force: true })).rejects.toMatchObject({
+      code: "INVALID_OPTION",
+    });
+    await expect(convertMarkdownFile(input, { output: alias, force: true })).rejects.toMatchObject({
+      code: "INVALID_OPTION",
+    });
     expect(await readFile(input, "utf8")).toBe("# Input");
   });
 
@@ -107,17 +110,22 @@ describe("convertMarkdownFile", () => {
     const input = join(directory, "input.md");
     await writeFile(input, "# Input", "utf8");
 
-    await expect(convertMarkdownFile(input, {
-      output: join(directory, "index.html"), index: true
-    })).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    await expect(
+      convertMarkdownFile(input, {
+        output: join(directory, "index.html"),
+        index: true,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_OPTION" });
 
     const indexInput = join(directory, "index.md");
     await writeFile(indexInput, "# Index", "utf8");
     await expect(convertMarkdownFile(indexInput, { index: true })).rejects.toMatchObject({
-      code: "INVALID_OPTION"
+      code: "INVALID_OPTION",
     });
 
-    await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 
   it("requires a listed extension only when generating the index", async () => {
@@ -125,11 +133,16 @@ describe("convertMarkdownFile", () => {
     const input = join(directory, "report.md");
     const output = join(directory, "article.htm");
     await writeFile(input, "# Report");
-    await expect(convertMarkdownFile(input, { output, index: true })).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    await expect(convertMarkdownFile(input, { output, index: true })).rejects.toMatchObject({
+      code: "INVALID_OPTION",
+    });
     expect(await readdir(directory)).toEqual(["report.md"]);
     await convertMarkdownFile(input, { output });
     expect(await readFile(output, "utf8")).toContain("<title>Report</title>");
-    const result = await convertMarkdownFile(input, { output: join(directory, "article.HTML"), index: true });
+    const result = await convertMarkdownFile(input, {
+      output: join(directory, "article.HTML"),
+      index: true,
+    });
     expect(result.index?.entries.map((entry) => entry.fileName)).toEqual(["article.HTML"]);
   });
 
@@ -141,7 +154,8 @@ describe("convertMarkdownFile", () => {
     await writeFile(output, "original");
     await mkdir(join(directory, "index.html"));
     await expect(convertMarkdownFile(input, { index: true, force: true })).rejects.toMatchObject({
-      code: "FILE_WRITE_FAILED", message: expect.stringContaining("index.html")
+      code: "FILE_WRITE_FAILED",
+      message: expect.stringContaining("index.html"),
     });
     expect(await readFile(output, "utf8")).toBe("original");
   });
@@ -152,14 +166,23 @@ describe("convertMarkdownFile", () => {
     await writeFile(input, "# New");
     const cause = new Error("readdir failed");
     const failure = new Md2HtmlError("INDEX_GENERATION_FAILED", "Cannot read folder", cause);
-    const write = vi.spyOn(indexPage, "writeIndex").mockRejectedValueOnce(failure).mockRejectedValueOnce(cause);
+    const write = vi
+      .spyOn(indexPage, "writeIndex")
+      .mockRejectedValueOnce(failure)
+      .mockRejectedValueOnce(cause);
     try {
       await expect(convertMarkdownFile(input, { index: true })).rejects.toMatchObject({
-        code: failure.code, cause, message: expect.stringMatching(/article\.html.*Cannot read folder/)
+        code: failure.code,
+        cause,
+        message: expect.stringMatching(/article\.html.*Cannot read folder/),
       });
-      expect(await readFile(join(directory, "article.html"), "utf8")).toContain("<title>New</title>");
+      expect(await readFile(join(directory, "article.html"), "utf8")).toContain(
+        "<title>New</title>",
+      );
       await expect(convertMarkdownFile(input, { index: true, force: true })).rejects.toMatchObject({
-        code: "INDEX_GENERATION_FAILED", cause, message: expect.stringContaining("article.html")
+        code: "INDEX_GENERATION_FAILED",
+        cause,
+        message: expect.stringContaining("article.html"),
       });
     } finally {
       write.mockRestore();
@@ -177,7 +200,8 @@ describe("convertMarkdownFile", () => {
     });
     try {
       await expect(convertMarkdownFile(input, { index: true })).rejects.toMatchObject({
-        code: "INVALID_OPTION", message: expect.stringContaining("Article written")
+        code: "INVALID_OPTION",
+        message: expect.stringContaining("Article written"),
       });
       expect(await readFile(index, "utf8")).toBe("# Title");
     } finally {
@@ -190,7 +214,9 @@ describe("convertMarkdownFile", () => {
     const input = join(directory, "article.md");
     await writeFile(join(directory, "index.html"), "# Original");
     await symlink("index.html", input);
-    await expect(convertMarkdownFile(input, { index: true })).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    await expect(convertMarkdownFile(input, { index: true })).rejects.toMatchObject({
+      code: "INVALID_OPTION",
+    });
     expect(await readFile(input, "utf8")).toBe("# Original");
     expect(await readdir(directory)).toHaveLength(2);
   });
@@ -200,7 +226,10 @@ describe("convertMarkdownFile", () => {
     const input = join(directory, "article.md");
     const output = join(directory, "INDEX.html");
     await writeFile(input, "# Article");
-    const ignoresCase = await access(join(directory, "ARTICLE.md")).then(() => true, () => false);
+    const ignoresCase = await access(join(directory, "ARTICLE.md")).then(
+      () => true,
+      () => false,
+    );
     const result = convertMarkdownFile(input, { output, index: true });
     if (ignoresCase) {
       await expect(result).rejects.toMatchObject({ code: "INVALID_OPTION" });
@@ -223,7 +252,9 @@ describe("convertMarkdownFile", () => {
     const output = windows ? join(directory, "link", "a.html") : `${directory}/link/../a.html`;
     const result = await convertMarkdownFile(input, { output, index: true });
     expect(await readFile(join(directory, "index.html"), "utf8")).toBe("original");
-    expect(await readFile(join(directory, "real", "index.html"), "utf8")).toContain('href="a.html"');
+    expect(await readFile(join(directory, "real", "index.html"), "utf8")).toContain(
+      'href="a.html"',
+    );
     expect(result.index?.entries[0]?.createdAt).toBeInstanceOf(Date);
   });
 
@@ -236,10 +267,15 @@ describe("convertMarkdownFile", () => {
     const result = await convertMarkdownFile(input, { index: true, siteTitle: "資料一覧" });
 
     const html = await readFile(result.outputPath, "utf8");
-    expect(html).toContain('<nav class="md2html-index-back"><a href="index.html">目次へ戻る</a></nav>');
+    expect(html).toContain(
+      '<nav class="md2html-index-back"><a href="index.html">目次へ戻る</a></nav>',
+    );
 
     expect(result.index?.indexPath).toBe(join(directory, "index.html"));
-    expect(result.index?.entries.map((entry) => entry.fileName)).toEqual(["other.html", "report.html"]);
+    expect(result.index?.entries.map((entry) => entry.fileName)).toEqual([
+      "other.html",
+      "report.html",
+    ]);
     const indexHtml = await readFile(join(directory, "index.html"), "utf8");
     expect(indexHtml).toContain("<h1>資料一覧</h1>");
     expect(indexHtml).not.toContain('<nav class="md2html-index-back">');
@@ -251,7 +287,10 @@ describe("convertMarkdownFile", () => {
     await writeFile(input, "# Report", "utf8");
 
     await convertMarkdownFile(input, {
-      index: true, lang: "ja", defaultCss: false, customCss: "body { color: red; }"
+      index: true,
+      lang: "ja",
+      defaultCss: false,
+      customCss: "body { color: red; }",
     });
 
     const indexHtml = await readFile(join(directory, "index.html"), "utf8");
@@ -266,8 +305,10 @@ describe("convertMarkdownFile", () => {
     await convertMarkdownFile(join(directory, "first.md"), { index: true });
     const indexBefore = await readFile(join(directory, "index.html"), "utf8");
 
-    await expect(convertMarkdownFile(join(directory, "missing.md"), { index: true })).rejects.toMatchObject({
-      code: "FILE_READ_FAILED"
+    await expect(
+      convertMarkdownFile(join(directory, "missing.md"), { index: true }),
+    ).rejects.toMatchObject({
+      code: "FILE_READ_FAILED",
     });
     expect(await readFile(join(directory, "index.html"), "utf8")).toBe(indexBefore);
   });
@@ -276,12 +317,17 @@ describe("convertMarkdownFile", () => {
     const directory = await temporaryDirectory();
 
     await expect(convertMarkdownFile("")).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
-    await expect(convertMarkdownFile(42 as unknown as string)).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
-    await expect(convertMarkdownFile(join(directory, "a.md"), { force: "yes" as unknown as boolean })).rejects
-      .toMatchObject({ code: "INVALID_OPTION" });
-    await expect(convertMarkdownFile(join(directory, "a.md"), { output: 3 as unknown as string })).rejects
-      .toMatchObject({ code: "INVALID_OPTION" });
-    await expect(convertMarkdownFile(join(directory, "a.md"), "options" as unknown as object)).rejects
-      .toMatchObject({ code: "INVALID_OPTION" });
+    await expect(convertMarkdownFile(42 as unknown as string)).rejects.toMatchObject({
+      code: "INVALID_ARGUMENT",
+    });
+    await expect(
+      convertMarkdownFile(join(directory, "a.md"), { force: "yes" as unknown as boolean }),
+    ).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    await expect(
+      convertMarkdownFile(join(directory, "a.md"), { output: 3 as unknown as string }),
+    ).rejects.toMatchObject({ code: "INVALID_OPTION" });
+    await expect(
+      convertMarkdownFile(join(directory, "a.md"), "options" as unknown as object),
+    ).rejects.toMatchObject({ code: "INVALID_OPTION" });
   });
 });

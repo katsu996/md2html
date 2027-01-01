@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { Md2HtmlError } from "../../src/core/conversion/errors.js";
 import { normalizeConvertOptions, normalizeMarkdown } from "../../src/core/normalize.js";
-import {
-  escapeHtmlAttribute,
-  escapeHtmlText,
-  escapeStyleRawText
-} from "../../src/utils/escape.js";
+import { escapeHtmlAttribute, escapeHtmlText, escapeStyleRawText } from "../../src/utils/escape.js";
 
 describe("input normalization", () => {
+  // Keep the missing slot distinct from an explicitly undefined value.
+  const sparseCss: unknown[] = [];
+  sparseCss.length = 1;
+
   it.each([null, [], {}, 1, false])("rejects non-string Markdown input: %j", (input) => {
     expect(() => normalizeMarkdown(input)).toThrow(Md2HtmlError);
     expect(() => normalizeMarkdown(input)).toThrow(/Markdown input must be a string/);
@@ -24,14 +24,14 @@ describe("input normalization", () => {
     [[], "Conversion options must be an object"],
     [{ title: 1 }, "title option must be a string"],
     [{ lang: "ja JA" }, "lang option"],
-    [{ lang: "ja\"" }, "lang option"],
+    [{ lang: 'ja"' }, "lang option"],
     [{ lang: "<ja>" }, "lang option"],
     [{ defaultCss: "true" }, "defaultCss option must be a boolean"],
     [{ customCss: ["a", 1] }, "customCss option"],
-    [{ customCss: new Array(1) }, "customCss option"],
+    [{ customCss: sparseCss }, "customCss option"],
     [{ rawHtml: "sanitize" }, "rawHtml option"],
     [{ gfm: 1 }, "gfm option must be a boolean"],
-    [{ breaks: null }, "breaks option must be a boolean"]
+    [{ breaks: null }, "breaks option must be a boolean"],
   ])("rejects invalid options %#", (options, message) => {
     expect(() => normalizeConvertOptions(options)).toThrow(message);
   });
@@ -44,7 +44,7 @@ describe("input normalization", () => {
       customCss: [],
       rawHtml: "escape",
       gfm: true,
-      breaks: false
+      breaks: false,
     });
     expect(normalizeConvertOptions({ lang: "ja-JP", unknown: true }).lang).toBe("ja-JP");
   });
@@ -65,7 +65,7 @@ describe("context-specific escaping", () => {
 
   it("neutralizes every case variation of a style closing sequence", () => {
     expect(escapeStyleRawText("a</style>b</StYlE>c</STYLE d")).toBe(
-      "a<\\/style>b<\\/style>c<\\/style d"
+      "a<\\/style>b<\\/style>c<\\/style d",
     );
   });
 });

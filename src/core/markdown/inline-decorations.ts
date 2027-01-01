@@ -6,7 +6,7 @@ const rules = {
   "=": { tag: "mark", delimiter: "==" },
   "+": { tag: "ins", delimiter: "++" },
   "^": { tag: "sup", delimiter: "^" },
-  "~": { tag: "sub", delimiter: "~" }
+  "~": { tag: "sub", delimiter: "~" },
 };
 
 export const decorationDelimiters = Object.values(rules).map(({ delimiter }) => delimiter);
@@ -52,11 +52,16 @@ function bareLinkCloser(link: Tokens.Link, delimiter: string): number | undefine
 
 function nestedInline(src: string, i: number, delimiter: string, lexer: Lexer) {
   if (src[i] === "`") return (inline.code.exec(src.slice(i)) ?? /^`+/u.exec(src.slice(i)))![0];
-  if (src[i] === "<") return (inline.autolink.exec(src.slice(i)) ?? inline.tag.exec(src.slice(i)))?.[0];
+  if (src[i] === "<")
+    return (inline.autolink.exec(src.slice(i)) ?? inline.tag.exec(src.slice(i)))?.[0];
   if (src[i] === "[") return bracketedInline(src.slice(i), lexer.tokens.links);
   // Ask Marked once per word, not from every character of a long email address.
-  if (delimiter.length === 2 && lexer.options.gfm && !lexer.state.inLink &&
-    (i === delimiter.length || !/[\w.+-]/u.test(src[i - 1]!))) {
+  if (
+    delimiter.length === 2 &&
+    lexer.options.gfm &&
+    !lexer.state.inLink &&
+    (i === delimiter.length || !/[\w.+-]/u.test(src[i - 1]!))
+  ) {
     return lexer.options.tokenizer!.url(src.slice(i));
   }
 }
@@ -84,8 +89,11 @@ function closingDelimiter(src: string, delimiter: string, lexer: Lexer): number 
       }
       continue;
     }
-    if (possibleEnd !== undefined && (/\s/u.test(src[i - 1]!) ||
-      (delimiter === "++" && startsAnotherInsertion(src, i)))) return possibleEnd;
+    if (
+      possibleEnd !== undefined &&
+      (/\s/u.test(src[i - 1]!) || (delimiter === "++" && startsAnotherInsertion(src, i)))
+    )
+      return possibleEnd;
     // A GFM strike run is neither an opening nor a closing subscript marker.
     if (delimiter === "~" && src.startsWith("~~", i)) return undefined;
     // Prefer a later closing marker for C++ in prose, but keep ++C++ and ++D++ separate.
@@ -112,11 +120,13 @@ export const inlineDecorationExtension: TokenizerAndRendererExtension = {
     const content = src.slice(rule.delimiter.length, end);
     if (content.trim() !== content) return undefined;
     return {
-      type: "decoration", raw: src.slice(0, end + rule.delimiter.length),
-      tag: rule.tag, tokens: this.lexer.inlineTokens(content)
+      type: "decoration",
+      raw: src.slice(0, end + rule.delimiter.length),
+      tag: rule.tag,
+      tokens: this.lexer.inlineTokens(content),
     };
   },
   renderer(this, token: Tokens.Generic) {
     return `<${token.tag}>${this.parser.parseInline(token.tokens!)}</${token.tag}>`;
-  }
+  },
 };

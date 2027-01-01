@@ -46,7 +46,8 @@ export interface NormalizedIndexPageOptions extends NormalizedDocumentOptions {
   siteTitle: string | undefined;
 }
 
-export interface NormalizedFileOptions extends NormalizedConvertOptions, NormalizedIndexPageOptions {
+export interface NormalizedFileOptions
+  extends NormalizedConvertOptions, NormalizedIndexPageOptions {
   output: string | undefined;
   force: boolean;
   index: boolean;

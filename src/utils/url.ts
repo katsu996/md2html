@@ -31,7 +31,9 @@ function normalizeUrlForSchemeCheck(value: string): string {
     }
     decoded = percentDecoded;
   }
-  return [...decodeSchemeProbeEntities(decoded)].filter((character) => !isWhitespaceOrControl(character)).join("");
+  return [...decodeSchemeProbeEntities(decoded)]
+    .filter((character) => !isWhitespaceOrControl(character))
+    .join("");
 }
 
 function decodePercentEncoded(value: string): string {
@@ -39,7 +41,9 @@ function decodePercentEncoded(value: string): string {
     return decodeURIComponent(value);
   } catch {
     // A stray % or invalid UTF-8 elsewhere must not hide an encoded scheme.
-    return value.replace(/(?:%[0-9a-f]{2})+/giu, (bytes) => new URLSearchParams(`v=${bytes}`).get("v")!);
+    return value.replace(/(?:%[0-9a-f]{2})+/giu, (bytes) =>
+      new URLSearchParams(`v=${bytes}`).get("v")!,
+    );
   }
 }
 
@@ -47,10 +51,10 @@ function decodePercentEncoded(value: string): string {
 function decodeSchemeProbeEntities(value: string): string {
   return value
     .replace(/&#x([0-9a-f]+);?/giu, (_, hexadecimal: string) =>
-      fromCodePointOrReplacement(Number.parseInt(hexadecimal, 16))
+      fromCodePointOrReplacement(Number.parseInt(hexadecimal, 16)),
     )
     .replace(/&#([0-9]+);?/gu, (_, decimal: string) =>
-      fromCodePointOrReplacement(Number.parseInt(decimal, 10))
+      fromCodePointOrReplacement(Number.parseInt(decimal, 10)),
     )
     .replace(/&(colon|tab|newline|newlin);?/giu, (_, name: string) => {
       switch (name.toLowerCase()) {
@@ -75,5 +79,8 @@ function containsUnsafeWhitespace(value: string): boolean {
 
 function isWhitespaceOrControl(character: string): boolean {
   const codePoint = character.codePointAt(0);
-  return codePoint !== undefined && (codePoint <= 0x20 || codePoint >= 0x7f && codePoint <= 0x9f || character.trim().length === 0);
+  return (
+    codePoint !== undefined &&
+    (codePoint <= 0x20 || (codePoint >= 0x7f && codePoint <= 0x9f) || character.trim().length === 0)
+  );
 }

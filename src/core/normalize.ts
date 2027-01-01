@@ -3,10 +3,18 @@ import type {
   NormalizedFileOptions,
   NormalizedConvertOptions,
   NormalizedIndexPageOptions,
-  RawHtmlMode
+  RawHtmlMode,
 } from "./types.js";
 
-const LEADING_MARKDOWN_NOISE = new Set(["\u200B", "\u200C", "\u200D", "\u200E", "\u200F", "\u2060", "\uFEFF"]);
+const LEADING_MARKDOWN_NOISE = new Set([
+  "\u200B",
+  "\u200C",
+  "\u200D",
+  "\u200E",
+  "\u200F",
+  "\u2060",
+  "\uFEFF",
+]);
 const LANGUAGE_TAG = /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
 
 export function normalizeMarkdown(markdown: unknown): string {
@@ -36,7 +44,7 @@ function normalizeDocumentOptions(input: Record<string, unknown>) {
   return {
     lang: input.lang === undefined ? "und" : validateDocumentLang(input.lang),
     defaultCss: validateOptionalBoolean(input.defaultCss, "defaultCss") ?? true,
-    customCss: validateCustomCss(input.customCss)
+    customCss: validateCustomCss(input.customCss),
   };
 }
 
@@ -47,7 +55,7 @@ export function normalizeConvertOptions(options: unknown): NormalizedConvertOpti
     ...normalizeDocumentOptions(input),
     rawHtml: validateRawHtml(input.rawHtml),
     gfm: validateOptionalBoolean(input.gfm, "gfm") ?? true,
-    breaks: validateOptionalBoolean(input.breaks, "breaks") ?? false
+    breaks: validateOptionalBoolean(input.breaks, "breaks") ?? false,
   };
 }
 
@@ -58,7 +66,7 @@ export function normalizeFileOptions(options: unknown): NormalizedFileOptions {
     force: validateOptionalBoolean(input.force, "force") ?? false,
     index: validateOptionalBoolean(input.index, "index") ?? false,
     siteTitle: validateOptionalString(input.siteTitle, "siteTitle"),
-    ...normalizeConvertOptions(input)
+    ...normalizeConvertOptions(input),
   };
 }
 
@@ -66,7 +74,7 @@ export function normalizeIndexPageOptions(options: unknown): NormalizedIndexPage
   const input = optionsRecord(options, "Index page");
   return {
     siteTitle: validateOptionalString(input.siteTitle, "siteTitle"),
-    ...normalizeDocumentOptions(input)
+    ...normalizeDocumentOptions(input),
   };
 }
 
@@ -105,7 +113,7 @@ export function validateDocumentLang(value: unknown, name = "lang"): string {
   if (typeof value !== "string" || !LANGUAGE_TAG.test(value)) {
     throw new Md2HtmlError(
       "INVALID_OPTION",
-      `${name} option must be a language tag containing only letters, numbers, and hyphens.`
+      `${name} option must be a language tag containing only letters, numbers, and hyphens.`,
     );
   }
   return value;
@@ -133,7 +141,7 @@ function validateCustomCss(value: unknown): string[] {
   if (!entries || !entries.every((entry) => typeof entry === "string")) {
     throw new Md2HtmlError(
       "INVALID_OPTION",
-      "customCss option must be a string or an array of strings."
+      "customCss option must be a string or an array of strings.",
     );
   }
   return entries;
@@ -144,10 +152,7 @@ function validateRawHtml(value: unknown): RawHtmlMode {
     return "escape";
   }
   if (value !== "escape" && value !== "allow") {
-    throw new Md2HtmlError(
-      "INVALID_OPTION",
-      "rawHtml option must be either \"escape\" or \"allow\"."
-    );
+    throw new Md2HtmlError("INVALID_OPTION", 'rawHtml option must be either "escape" or "allow".');
   }
   return value;
 }

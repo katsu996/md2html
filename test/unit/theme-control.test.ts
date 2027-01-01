@@ -49,7 +49,7 @@ interface Sandbox {
 function createButton(
   lightIcon: FakeIcon | null,
   darkIcon: FakeIcon | null,
-  onClick: (listener: () => void) => void
+  onClick: (listener: () => void) => void,
 ) {
   const attributes = new Map<string, string>();
   return {
@@ -69,7 +69,7 @@ function createButton(
       if (matched === "light") return lightIcon;
       if (matched === "dark") return darkIcon;
       return null;
-    }
+    },
   };
 }
 
@@ -86,7 +86,7 @@ function createSandbox(options: SandboxOptions): Sandbox {
     matches: options.端末はダーク === true,
     addEventListener(type: string, listener: () => void) {
       if (type === "change") changeListeners.push(listener);
-    }
+    },
   };
 
   const button = createButton(lightIcon, darkIcon, (listener) => {
@@ -106,9 +106,9 @@ function createSandbox(options: SandboxOptions): Sandbox {
       documentElement: root,
       getElementById(id: string) {
         return id === "md2html-theme-toggle" && options.ボタンあり !== false ? button : null;
-      }
+      },
     },
-    window: windowObject
+    window: windowObject,
   };
 
   return {
@@ -128,7 +128,7 @@ function createSandbox(options: SandboxOptions): Sandbox {
     タイトル: () => button.title,
     ライト表示中: () => lightIcon?.hidden === false,
     ダーク表示中: () => darkIcon?.hidden === false,
-    matchMedia呼出: () => [...mediaQueries]
+    matchMedia呼出: () => [...mediaQueries],
   };
 }
 
@@ -236,7 +236,7 @@ describe("テーマ制御スクリプトの状態遷移", () => {
     const sandbox = createSandbox({
       初期モード: "auto",
       端末はダーク: true,
-      判定APIあり: false
+      判定APIあり: false,
     });
 
     expect(() => sandbox.実行()).not.toThrow();
@@ -254,7 +254,7 @@ describe("テーマ制御スクリプトの状態遷移", () => {
     const noButton = createSandbox({
       初期モード: "auto",
       端末はダーク: false,
-      ボタンあり: false
+      ボタンあり: false,
     });
     expect(() => noButton.実行()).not.toThrow();
     expect(noButton.ボタン.hidden).toBe(true);
@@ -266,7 +266,7 @@ describe("テーマ制御スクリプトの状態遷移", () => {
     const noLight = createSandbox({
       初期モード: "auto",
       端末はダーク: false,
-      ライトアイコンあり: false
+      ライトアイコンあり: false,
     });
     expect(() => noLight.実行()).not.toThrow();
     expect(noLight.ボタン.hidden).toBe(true);
@@ -274,7 +274,7 @@ describe("テーマ制御スクリプトの状態遷移", () => {
     const noDark = createSandbox({
       初期モード: "auto",
       端末はダーク: true,
-      ダークアイコンあり: false
+      ダークアイコンあり: false,
     });
     expect(() => noDark.実行()).not.toThrow();
     expect(noDark.ボタン.hidden).toBe(true);

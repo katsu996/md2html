@@ -15,7 +15,10 @@ export interface AtomicWriteRequest {
 export async function writeFileAtomically(request: AtomicWriteRequest): Promise<void> {
   const displayName = request.displayName ?? request.outputPath;
 
-  const tempPath = join(dirname(request.outputPath), `.${randomBytes(12).toString("hex")}.md2html-tmp`);
+  const tempPath = join(
+    dirname(request.outputPath),
+    `.${randomBytes(12).toString("hex")}.md2html-tmp`,
+  );
 
   let tempCreated = false;
   try {
@@ -35,8 +38,10 @@ export async function writeFileAtomically(request: AtomicWriteRequest): Promise<
       await link(tempPath, request.outputPath);
     }
   } catch (error) {
-    const message = tempCreated && !request.force && isNodeErrorWithCode(error, "EEXIST")
-      ? "Output file already exists" : "Cannot write output file";
+    const message =
+      tempCreated && !request.force && isNodeErrorWithCode(error, "EEXIST")
+        ? "Output file already exists"
+        : "Cannot write output file";
     throw new Md2HtmlError("FILE_WRITE_FAILED", `${message}: ${displayName}`, error);
   } finally {
     if (tempCreated) {

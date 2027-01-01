@@ -22,7 +22,7 @@ export function escapeHtmlAttribute(value: string): string {
         return "&lt;";
       case ">":
         return "&gt;";
-      case "\"":
+      case '"':
         return "&quot;";
       default:
         return "&#39;";

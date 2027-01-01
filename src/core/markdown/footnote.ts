@@ -45,7 +45,7 @@ export function createFootnoteExtension() {
       }
       return { type: "footnoteDefinition", raw: src.slice(0, length) };
     },
-    renderer: () => ""
+    renderer: () => "",
   };
 
   const referenceExtension: TokenizerAndRendererExtension = {
@@ -61,12 +61,14 @@ export function createFootnoteExtension() {
     },
     renderer(token: Tokens.Generic): string {
       const definition = token.definition as FootnoteDefinition;
-      const number = definition.number ??= referenced.push(definition);
+      const number = (definition.number ??= referenced.push(definition));
       const occurrence = ++definition.refs;
       const refId = occurrence === 1 ? `fnref-${number}` : `fnref-${number}-${occurrence}`;
-      return `<sup class="md2html-footnote-ref" id="${refId}">` +
-        `<a href="#fn-${number}" aria-describedby="fn-${number}">[${number}]</a></sup>`;
-    }
+      return (
+        `<sup class="md2html-footnote-ref" id="${refId}">` +
+        `<a href="#fn-${number}" aria-describedby="fn-${number}">[${number}]</a></sup>`
+      );
+    },
   };
 
   const sectionRenderer: TokenizerAndRendererExtension = {
@@ -85,13 +87,13 @@ export function createFootnoteExtension() {
         items.push(`<li id="fn-${number}">\n${body}\n</li>\n`);
       }
       return `<section class="md2html-footnotes" data-footnotes aria-label="脚注">\n<ol>\n${items.join("")}</ol>\n</section>\n`;
-    }
+    },
   };
 
   return {
     extensions: [definitionExtension, referenceExtension, sectionRenderer],
     finalizeTokens(tokens: Token[]): void {
       if (definitions.size) tokens.push({ type: "footnotes", raw: "" });
-    }
+    },
   };
 }

@@ -4,7 +4,7 @@ import {
   type HtmlDocument,
   Md2HtmlError,
   type Md2HtmlErrorCode,
-  type RawHtmlMode
+  type RawHtmlMode,
 } from "../../src/index.js";
 
 const mode: RawHtmlMode = "escape";

@@ -9,7 +9,10 @@ export class CliUsageError extends Error {
 export class CliOperationError extends Error {
   readonly name = "CliOperationError";
 
-  constructor(message: string, readonly cause: unknown = undefined) {
+  constructor(
+    message: string,
+    readonly cause: unknown = undefined,
+  ) {
     super(message);
   }
 }

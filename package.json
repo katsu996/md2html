@@ -2,14 +2,22 @@
   "name": "@katsu996/md2html",
   "version": "0.0.3",
   "description": "Convert Markdown strings and files into self-contained styled HTML documents.",
+  "license": "MIT",
+  "author": "katsu996",
   "repository": {
     "type": "git",
     "url": "https://github.com/katsu996/md2html.git"
   },
-  "license": "MIT",
-  "author": "katsu996",
-  "sideEffects": false,
+  "bin": {
+    "md2html": "./dist/bin/md2html.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "browser": {
@@ -26,14 +34,9 @@
       }
     }
   },
-  "bin": {
-    "md2html": "./dist/bin/md2html.js"
+  "publishConfig": {
+    "access": "public"
   },
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
-  ],
   "scripts": {
     "build": "tsdown",
     "check:package": "node scripts/check-package.mjs",
@@ -45,29 +48,26 @@
     "coverage:summary": "node scripts/coverage-summary.mjs",
     "sample": "pnpm run build && node ./dist/bin/md2html.js examples/markdown-sample.md --force --lang ja --title \"Markdown記法サンプル\" && node ./dist/bin/md2html.js examples/markdown-sample.md -o examples/markdown-sample.allow-html.html --force --allow-html --lang ja --title \"Markdown記法サンプル（allow-html）\" && echo 'Generated: examples/markdown-sample.html / examples/markdown-sample.allow-html.html'",
     "sample:stdout": "pnpm run build && node ./dist/bin/md2html.js examples/markdown-sample.md --stdout --lang ja --title \"Markdown記法サンプル\"",
-    "lint": "eslint .",
-    "prepack": "pnpm run typecheck && pnpm test && pnpm run build"
+    "lint": "oxlint .",
+    "prepack": "pnpm run typecheck && pnpm test && pnpm run build",
+    "lint:fix": "oxlint --fix .",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check ."
   },
   "dependencies": {
     "marked": "^18.0.7"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "^0.18.5",
-    "@eslint/js": "^10.0.1",
     "@types/node": "24.19.2",
     "@vitest/coverage-v8": "^5.1.2",
     "entities": "^9.0.0",
-    "eslint": "^10.17.0",
+    "oxfmt": "0.85.0",
+    "oxlint": "1.100.0",
     "publint": "^0.3.22",
     "tsdown": "^0.23.13",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.77.0",
+    "typescript": "7.1.2",
     "vitest": "^5.1.2"
-  },
-  "packageManager": "pnpm@12.30.0",
-  "engines": {
-    "node": "24.24.0",
-    "pnpm": "12.30.0"
   },
   "devEngines": {
     "runtime": {
@@ -76,7 +76,9 @@
       "onFail": "download"
     }
   },
-  "publishConfig": {
-    "access": "public"
-  }
+  "engines": {
+    "node": "24.24.0",
+    "pnpm": "12.30.0"
+  },
+  "packageManager": "pnpm@12.30.0"
 }

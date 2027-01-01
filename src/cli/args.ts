@@ -50,7 +50,7 @@ const OPTION_CONFIG = {
   stdout: { type: "boolean" },
   force: { type: "boolean", short: "f" },
   help: { type: "boolean", short: "h" },
-  version: { type: "boolean", short: "v" }
+  version: { type: "boolean", short: "v" },
 } as const;
 
 function parseOptions(args: readonly string[]) {
@@ -59,7 +59,7 @@ function parseOptions(args: readonly string[]) {
       args: [...args],
       options: OPTION_CONFIG,
       allowPositionals: true,
-      strict: true
+      strict: true,
     });
   } catch (error) {
     throw new CliUsageError(errorMessage(error));
@@ -84,7 +84,8 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
   }
 
   const { config, css, output, stdout, index } = parsed.values;
-  if (css && !css.every(isNonEmptyPath)) throw new CliUsageError("--css requires a non-empty path.");
+  if (css && !css.every(isNonEmptyPath))
+    throw new CliUsageError("--css requires a non-empty path.");
   if (config === "") throw new CliUsageError("--config requires a non-empty path.");
   if (output === "") throw new CliUsageError("--output requires a non-empty path.");
   if (stdout && output !== undefined) {
@@ -115,8 +116,8 @@ export function parseCliArguments(args: readonly string[]): ParsedCliArguments {
       siteTitle: parsed.values["site-title"],
       force: parsed.values.force === true,
       config,
-      searchConfig: parsed.values["no-config"] !== true
-    }
+      searchConfig: parsed.values["no-config"] !== true,
+    },
   };
 }
 
@@ -154,7 +155,7 @@ function errorMessage(error: unknown): string {
 
 function booleanOverride(
   values: ReturnType<typeof parseOptions>["values"],
-  name: "default-css" | "allow-html"
+  name: "default-css" | "allow-html",
 ): boolean | undefined {
   const disabled = values[`no-${name}`];
   if (values[name] && disabled) {

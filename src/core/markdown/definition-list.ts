@@ -8,12 +8,23 @@ export interface DefinitionListEntry {
 
 const DEFINITION_LIST_PATTERN = /^([^\n]+)\n((?: {0,3}:(?:[ \t][^\n]*)?(?:\n|$))+)/u;
 const block = Lexer.rules.block.normal;
-const nonTerms = [block.code, block.heading, block.blockquote, block.fences, block.list, block.hr, block.html];
+const nonTerms = [
+  block.code,
+  block.heading,
+  block.blockquote,
+  block.fences,
+  block.list,
+  block.hr,
+  block.html,
+];
 
 // Extensions run before Marked's block tokenizers. Give existing blocks priority.
 function isDefinitionTerm(line: string): boolean {
-  return line.trim() !== "" && !/^ {0,3}(?:\[[^\]]+\]:|:(?:\s|$))/u.test(line)
-    && !nonTerms.some((rule) => rule.test(line));
+  return (
+    line.trim() !== "" &&
+    !/^ {0,3}(?:\[[^\]]+\]:|:(?:\s|$))/u.test(line) &&
+    !nonTerms.some((rule) => rule.test(line))
+  );
 }
 
 /**
@@ -33,9 +44,10 @@ export const definitionListExtension: TokenizerAndRendererExtension = {
     if (!match || !isDefinitionTerm(match[1]!)) return undefined;
     const entry: DefinitionListEntry = {
       term: this.lexer.inline(match[1]!.trim()),
-      definitions: match[2]!.trimEnd().split("\n").map((line) =>
-        this.lexer.inline(line.slice(line.indexOf(":") + 1).trim())
-      )
+      definitions: match[2]!
+        .trimEnd()
+        .split("\n")
+        .map((line) => this.lexer.inline(line.slice(line.indexOf(":") + 1).trim())),
     };
     return { type: "definitionList", raw: match[0], entry };
   },
@@ -49,5 +61,5 @@ export const definitionListExtension: TokenizerAndRendererExtension = {
       .map((definition) => `<dd>${this.parser.parseInline(definition)}</dd>`)
       .join("\n");
     return `<dl>\n${term}\n${definitions}\n</dl>\n`;
-  }
+  },
 };

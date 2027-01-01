@@ -4,7 +4,7 @@ import {
   validateDefaultCssEnabled,
   validateDocumentCss,
   validateDocumentLang,
-  validateDocumentTitle
+  validateDocumentTitle,
 } from "./normalize.js";
 
 /** A mutable, chainable representation of a rendered HTML document. */

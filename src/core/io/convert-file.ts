@@ -2,17 +2,29 @@ import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import { writeFileAtomically } from "../../utils/atomic-write.js";
-import { defaultOutputPath, fromDirectory, inputBasenameWithoutExtension, isNonEmptyPath, prepareOutput, type ProtectedInput } from "../../utils/paths.js";
+import {
+  defaultOutputPath,
+  fromDirectory,
+  inputBasenameWithoutExtension,
+  isNonEmptyPath,
+  prepareOutput,
+  type ProtectedInput,
+} from "../../utils/paths.js";
 import { convertMarkdown } from "../conversion/convert.js";
 import { Md2HtmlError } from "../conversion/errors.js";
 import { writeIndex } from "./index-page.js";
 import { normalizeFileOptions, normalizeMarkdown } from "../normalize.js";
-import type { ConvertMarkdownFileOptions, ConvertMarkdownFileResult, NormalizedFileOptions, GenerateIndexResult } from "../types.js";
+import type {
+  ConvertMarkdownFileOptions,
+  ConvertMarkdownFileResult,
+  NormalizedFileOptions,
+  GenerateIndexResult,
+} from "../types.js";
 
 /** Converts a Markdown file and optionally regenerates its output folder's index. */
 export async function convertMarkdownFile(
   inputPath: string,
-  options: Readonly<ConvertMarkdownFileOptions> = {}
+  options: Readonly<ConvertMarkdownFileOptions> = {},
 ): Promise<ConvertMarkdownFileResult> {
   if (!isNonEmptyPath(inputPath)) {
     throw new Md2HtmlError("INVALID_ARGUMENT", "Input path must be a non-empty string.");
@@ -30,13 +42,20 @@ export async function convertMarkdownFile(
     throw new Md2HtmlError("FILE_READ_FAILED", `Cannot read input file: ${inputPath}`, error);
   }
   const index = await writeConvertedFile(markdown, inputPath, fileOptions, {
-    outputPath: output, outputDisplayName: outputPath, protectedInputs: [{ path: input, kind: "input" }]
+    outputPath: output,
+    outputDisplayName: outputPath,
+    protectedInputs: [{ path: input, kind: "input" }],
   });
   return { outputPath, index };
 }
 
-export function renderInput(markdown: string, inputPath: string | undefined, options: NormalizedFileOptions): string {
-  const fallback = inputPath === undefined ? "Markdown Document" : inputBasenameWithoutExtension(inputPath);
+export function renderInput(
+  markdown: string,
+  inputPath: string | undefined,
+  options: NormalizedFileOptions,
+): string {
+  const fallback =
+    inputPath === undefined ? "Markdown Document" : inputBasenameWithoutExtension(inputPath);
   return convertMarkdown(normalizeMarkdown(markdown), options, fallback, options.index).toString();
 }
 
@@ -50,7 +69,7 @@ export async function writeConvertedFile(
   markdown: string,
   inputPath: string | undefined,
   options: NormalizedFileOptions,
-  { outputPath, outputDisplayName, protectedInputs }: FileDestination
+  { outputPath, outputDisplayName, protectedInputs }: FileDestination,
 ): Promise<GenerateIndexResult | undefined> {
   const content = renderInput(markdown, inputPath, options);
   // Input aliases may have changed since CLI preflight while reading Markdown or CSS.
@@ -59,7 +78,7 @@ export async function writeConvertedFile(
     outputPath: target,
     displayName: outputDisplayName,
     content,
-    force: options.force
+    force: options.force,
   });
   if (!options.index) return undefined;
   try {

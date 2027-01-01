@@ -12,7 +12,7 @@ vi.mock("node:fs/promises", { spy: true });
 
 async function runCli(
   args: readonly string[],
-  io: Parameters<typeof runCliWithConfig>[1]
+  io: Parameters<typeof runCliWithConfig>[1],
 ): Promise<number> {
   return runCliWithConfig([...args, "--no-config"], io);
 }
@@ -32,7 +32,9 @@ describe("CLI execution", () => {
 
     const second = memoryIo();
     expect(await runCli([input], second.io)).toBe(0);
-    expect(await readFile(join(directory, "日本語 input.html"), "utf8")).toContain('<h1 id="Hello">Hello</h1>');
+    expect(await readFile(join(directory, "日本語 input.html"), "utf8")).toContain(
+      '<h1 id="Hello">Hello</h1>',
+    );
     expect(second.stdout()).toBe("");
     expect(second.stderr()).toBe("");
   });
@@ -46,13 +48,28 @@ describe("CLI execution", () => {
     await Promise.all([
       writeFile(input, "# Candidate", "utf8"),
       writeFile(firstCss, "h1 { color: green; }", "utf8"),
-      writeFile(secondCss, "h1 { color: blue; }", "utf8")
+      writeFile(secondCss, "h1 { color: blue; }", "utf8"),
     ]);
 
     const result = memoryIo();
-    expect(await runCli([
-      input, "--output", output, "--css", firstCss, "--css", secondCss, "--title", "Custom", "--lang", "ja"
-    ], result.io)).toBe(0);
+    expect(
+      await runCli(
+        [
+          input,
+          "--output",
+          output,
+          "--css",
+          firstCss,
+          "--css",
+          secondCss,
+          "--title",
+          "Custom",
+          "--lang",
+          "ja",
+        ],
+        result.io,
+      ),
+    ).toBe(0);
     const html = await readFile(output, "utf8");
     expect(html).toContain("<title>Custom</title>");
     expect(html).toContain('<html lang="ja" data-md2html-theme="auto">');
@@ -87,11 +104,23 @@ describe("CLI execution", () => {
     async function* textStdin(): AsyncGenerator<string> {
       yield "# Text chunk";
     }
-    expect(await runCli(["-", "--stdout"], {
-      stdin: textStdin(),
-      stdout: { write: (value) => { html += value; return true; } },
-      stderr: { write: (value) => { diagnostics += value; return true; } }
-    })).toBe(0);
+    expect(
+      await runCli(["-", "--stdout"], {
+        stdin: textStdin(),
+        stdout: {
+          write: (value) => {
+            html += value;
+            return true;
+          },
+        },
+        stderr: {
+          write: (value) => {
+            diagnostics += value;
+            return true;
+          },
+        },
+      }),
+    ).toBe(0);
     expect(html).toContain("<title>Text chunk</title>");
     expect(diagnostics).toBe("");
 
@@ -111,7 +140,7 @@ describe("CLI execution", () => {
     await Promise.all([
       writeFile(input, "# Original", "utf8"),
       writeFile(css, "p { color: black; }", "utf8"),
-      writeFile(output, "OLD OUTPUT", "utf8")
+      writeFile(output, "OLD OUTPUT", "utf8"),
     ]);
 
     const existing = memoryIo();
@@ -143,12 +172,16 @@ describe("CLI execution", () => {
     const input = join(directory, "input.md");
     await writeFile(input, "# Input", "utf8");
     const cssMissing = memoryIo();
-    expect(await runCli([input, "--stdout", "--css", join(directory, "missing.css")], cssMissing.io)).toBe(1);
+    expect(
+      await runCli([input, "--stdout", "--css", join(directory, "missing.css")], cssMissing.io),
+    ).toBe(1);
     expect(cssMissing.stdout()).toBe("");
     expect(cssMissing.stderr()).toContain("Cannot read CSS file");
 
     const absentParent = memoryIo();
-    expect(await runCli([input, "--output", join(directory, "missing", "result.html")], absentParent.io)).toBe(1);
+    expect(
+      await runCli([input, "--output", join(directory, "missing", "result.html")], absentParent.io),
+    ).toBe(1);
     expect(absentParent.stderr()).toContain("Cannot write output file");
 
     const usage = memoryIo();
@@ -162,10 +195,12 @@ describe("CLI execution", () => {
     await writeFile(join(directory, "input.md"), "# Test");
     for (const [args, message] of [
       [["input.md/missing.md"], "Cannot read input file: input.md/missing.md"],
-      [["input.md", "--css", "input.md/theme.css"], "Cannot read CSS file: input.md/theme.css"]
+      [["input.md", "--css", "input.md/theme.css"], "Cannot read CSS file: input.md/theme.css"],
     ] as const) {
       const result = memoryIo();
-      expect(await runCliWithConfig([...args, "--no-config", "-o", "out.html"], result.io, directory)).toBe(1);
+      expect(
+        await runCliWithConfig([...args, "--no-config", "-o", "out.html"], result.io, directory),
+      ).toBe(1);
       expect(result.stderr()).toContain(message);
       expect(await readdir(directory)).toEqual(["input.md"]);
     }
@@ -173,7 +208,9 @@ describe("CLI execution", () => {
 
   it("rejects an invalid language without consuming stdin or opening CSS files", async () => {
     const result = memoryIo("# Unread");
-    expect(await runCli(["-", "--stdout", "--lang", "not valid", "--css", "missing.css"], result.io)).toBe(2);
+    expect(
+      await runCli(["-", "--stdout", "--lang", "not valid", "--css", "missing.css"], result.io),
+    ).toBe(2);
     expect(result.stderr()).toContain("lang option");
     expect((await result.io.stdin.next()).done).toBe(false);
   });
@@ -194,54 +231,89 @@ describe("CLI execution", () => {
     const failingStdin: AsyncIterable<string> = {
       [Symbol.asyncIterator](): AsyncIterator<string> {
         return {
-          next: async () => { throw new Error("stream unavailable"); }
+          next: async () => {
+            throw new Error("stream unavailable");
+          },
         };
-      }
+      },
     };
     let stdout = "";
     let stderr = "";
-    expect(await runCli(["-", "--stdout"], {
-      stdin: failingStdin,
-      stdout: { write: (value) => { stdout += value; return true; } },
-      stderr: { write: (value) => { stderr += value; return true; } }
-    })).toBe(1);
+    expect(
+      await runCli(["-", "--stdout"], {
+        stdin: failingStdin,
+        stdout: {
+          write: (value) => {
+            stdout += value;
+            return true;
+          },
+        },
+        stderr: {
+          write: (value) => {
+            stderr += value;
+            return true;
+          },
+        },
+      }),
+    ).toBe(1);
     expect(stdout).toBe("");
     expect(stderr).toContain("Cannot read standard input");
   });
 });
 
 describe("CLI index generation", () => {
-  it.each(["input", "css", "config"])("protects the %s from index writes before creating the article", async (kind) => {
-    const directory = await temporaryDirectory();
-    const path = join(directory, "index.html");
-    const original = kind === "config" ? "{}" : "original";
-    await writeFile(path, original);
-    await writeFile(join(directory, "article.md"), "# Article");
-    const args = kind === "input" ? ["index.html"] : ["article.md", `--${kind}`, "index.html"];
-    const result = memoryIo();
-    expect(await runCliWithConfig([...args, "-o", "out.html", "--index", "--force"], result.io, directory)).toBe(2);
-    expect(await readFile(path, "utf8")).toBe(original);
-    await expect(access(join(directory, "out.html"))).rejects.toMatchObject({ code: "ENOENT" });
-  });
+  it.each(["input", "css", "config"])(
+    "protects the %s from index writes before creating the article",
+    async (kind) => {
+      const directory = await temporaryDirectory();
+      const path = join(directory, "index.html");
+      const original = kind === "config" ? "{}" : "original";
+      await writeFile(path, original);
+      await writeFile(join(directory, "article.md"), "# Article");
+      const args = kind === "input" ? ["index.html"] : ["article.md", `--${kind}`, "index.html"];
+      const result = memoryIo();
+      expect(
+        await runCliWithConfig(
+          [...args, "-o", "out.html", "--index", "--force"],
+          result.io,
+          directory,
+        ),
+      ).toBe(2);
+      expect(await readFile(path, "utf8")).toBe(original);
+      await expect(access(join(directory, "out.html"))).rejects.toMatchObject({ code: "ENOENT" });
+    },
+  );
 
-  it.each(["out.html", "index.html"])("protects CSS redirected to %s while waiting for stdin", async (name) => {
-    const directory = await temporaryDirectory();
-    const css = join(directory, "theme.css");
-    const target = join(directory, name);
-    await writeFile(css, "p {}");
-    await writeFile(target, "p { color: red; }");
-    async function* input() {
-      await rm(css);
-      await symlink(target, css);
-      yield "# Article";
-    }
-    const result = memoryIo();
-    const args = ["-", "--no-config", "--css", "theme.css", "-o", "out.html", "--index", "--force"];
-    expect(await runCliWithConfig(args, { ...result.io, stdin: input() }, directory)).toBe(2);
-    expect(result.stderr()).toContain("CSS input file");
-    expect(await readFile(css, "utf8")).toBe("p { color: red; }");
-    expect(await readdir(directory)).toHaveLength(2);
-  });
+  it.each(["out.html", "index.html"])(
+    "protects CSS redirected to %s while waiting for stdin",
+    async (name) => {
+      const directory = await temporaryDirectory();
+      const css = join(directory, "theme.css");
+      const target = join(directory, name);
+      await writeFile(css, "p {}");
+      await writeFile(target, "p { color: red; }");
+      async function* input() {
+        await rm(css);
+        await symlink(target, css);
+        yield "# Article";
+      }
+      const result = memoryIo();
+      const args = [
+        "-",
+        "--no-config",
+        "--css",
+        "theme.css",
+        "-o",
+        "out.html",
+        "--index",
+        "--force",
+      ];
+      expect(await runCliWithConfig(args, { ...result.io, stdin: input() }, directory)).toBe(2);
+      expect(result.stderr()).toContain("CSS input file");
+      expect(await readFile(css, "utf8")).toBe("p { color: red; }");
+      expect(await readdir(directory)).toHaveLength(2);
+    },
+  );
 
   it("rechecks CSS after reading Markdown before writing either file", async () => {
     const directory = await temporaryDirectory();
@@ -284,7 +356,13 @@ describe("CLI index generation", () => {
     await symlink(join(real, "child"), join(directory, "link"), "dir");
     await writeFile(join(directory, "index.html"), "protected");
     const result = memoryIo("# Test");
-    expect(await runCliWithConfig(["-", "--no-config", "-o", "link/../out.html", "--index"], result.io, directory)).toBe(0);
+    expect(
+      await runCliWithConfig(
+        ["-", "--no-config", "-o", "link/../out.html", "--index"],
+        result.io,
+        directory,
+      ),
+    ).toBe(0);
     expect(await readFile(join(directory, "index.html"), "utf8")).toBe("protected");
     expect(await readFile(join(real, "index.html"), "utf8")).toContain('href="out.html"');
     expect(await readFile(join(real, "out.html"), "utf8")).toContain("<title>Test</title>");
@@ -295,7 +373,7 @@ describe("CLI index generation", () => {
     const input = join(directory, "report.md");
     await Promise.all([
       writeFile(input, "# Report", "utf8"),
-      writeFile(join(directory, "manual.html"), "<html>hand written</html>", "utf8")
+      writeFile(join(directory, "manual.html"), "<html>hand written</html>", "utf8"),
     ]);
 
     const result = memoryIo();
@@ -307,7 +385,9 @@ describe("CLI index generation", () => {
     expect(indexHtml).toContain('<a href="report.html">report.html</a>');
 
     const outputHtml = await readFile(join(directory, "report.html"), "utf8");
-    expect(outputHtml).toContain('<nav class="md2html-index-back"><a href="index.html">目次へ戻る</a></nav>');
+    expect(outputHtml).toContain(
+      '<nav class="md2html-index-back"><a href="index.html">目次へ戻る</a></nav>',
+    );
     const manualHtml = await readFile(join(directory, "manual.html"), "utf8");
     expect(manualHtml).not.toContain("md2html-index-back");
   });
@@ -317,7 +397,7 @@ describe("CLI index generation", () => {
     const input = join(directory, "a.md");
     await Promise.all([
       writeFile(input, "# A", "utf8"),
-      writeFile(join(directory, "index.html"), "outdated", "utf8")
+      writeFile(join(directory, "index.html"), "outdated", "utf8"),
     ]);
 
     expect(await runCli([input, "--index"], memoryIo().io)).toBe(0);
@@ -342,9 +422,11 @@ describe("CLI index generation", () => {
     await writeFile(input, "# Report", "utf8");
 
     expect(await runCli([input, "--output", output, "--index"], memoryIo().io)).toBe(0);
-    await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
     expect(await readFile(join(directory, "public", "index.html"), "utf8")).toContain(
-      '<a href="report.html">report.html</a>'
+      '<a href="report.html">report.html</a>',
     );
   });
 
@@ -354,7 +436,7 @@ describe("CLI index generation", () => {
     const existing = join(directory, "b.html");
     await Promise.all([
       writeFile(input, "# A", "utf8"),
-      writeFile(existing, "<html></html>", "utf8")
+      writeFile(existing, "<html></html>", "utf8"),
     ]);
     expect(await runCli([input, "--index"], memoryIo().io)).toBe(0);
     const indexBefore = await readFile(join(directory, "index.html"), "utf8");
@@ -384,7 +466,9 @@ describe("CLI index generation", () => {
     const result = memoryIo();
     expect(await runCli([input, "--stdout", "--index"], result.io)).toBe(2);
     expect(result.stderr()).toContain("--index cannot be used with --stdout");
-    await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
   it("rejects an output that --index generation would overwrite", async () => {
     const directory = await temporaryDirectory();
@@ -394,6 +478,8 @@ describe("CLI index generation", () => {
     const result = memoryIo();
     expect(await runCli([input, "--index"], result.io)).toBe(2);
     expect(result.stderr()).toContain("--output cannot be index.html when --index is enabled");
-    await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(readFile(join(directory, "index.html"), "utf8")).rejects.toMatchObject({
+      code: "ENOENT",
+    });
   });
 });

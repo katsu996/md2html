@@ -40,7 +40,7 @@ describe("Definition lists", () => {
 
   it.each([
     ["https://example.org/", "https://example.org/"],
-    ["dev@example.org", "mailto:dev@example.org"]
+    ["dev@example.org", "mailto:dev@example.org"],
   ])("accepts the autolink <%s> as a term", (label, href) => {
     const html = renderMarkdown(`<${label}>\n: description`, safeOptions).bodyHtml;
     expect(html).toContain(`<dt><a href="${href}">${label}</a></dt>\n<dd>description</dd>`);
@@ -58,14 +58,19 @@ describe("Definition lists", () => {
 
   it("keeps indented headings and fences as blocks", () => {
     expect(renderMarkdown("   # Title\n: line", safeOptions).bodyHtml).toContain('<h1 id="Title">');
-    expect(renderMarkdown("   ```txt\n: code\n   ```", safeOptions).bodyHtml).toContain(': code\n</code>');
+    expect(renderMarkdown("   ```txt\n: code\n   ```", safeOptions).bodyHtml).toContain(
+      ": code\n</code>",
+    );
   });
 
-  it.each(["\tterm", "   \tterm", "    term"])('preserves indented code %j before a colon line', (line) => {
-    const html = renderMarkdown(`${line}\n: def`, safeOptions).bodyHtml;
-    expect(html).toContain("<pre><code>");
-    expect(html).not.toContain("<dl>");
-  });
+  it.each(["\tterm", "   \tterm", "    term"])(
+    "preserves indented code %j before a colon line",
+    (line) => {
+      const html = renderMarkdown(`${line}\n: def`, safeOptions).bodyHtml;
+      expect(html).toContain("<pre><code>");
+      expect(html).not.toContain("<dl>");
+    },
+  );
 
   it("does not accept a tab-indented definition or an empty list marker as a term", () => {
     expect(renderMarkdown("term\n\t: def", safeOptions).bodyHtml).not.toContain("<dl>");
@@ -73,10 +78,16 @@ describe("Definition lists", () => {
   });
 
   it("resolves forward links and numbers notes in display order", () => {
-    const html = renderMarkdown("用語\n: 説明[^n] [例][link]\n\n[^n]: 注釈\n\n[link]: /sample", safeOptions).bodyHtml;
+    const html = renderMarkdown(
+      "用語\n: 説明[^n] [例][link]\n\n[^n]: 注釈\n\n[link]: /sample",
+      safeOptions,
+    ).bodyHtml;
     expect(html).toContain('<a href="/sample">例</a>');
     expect(html).toContain("注釈");
-    const ordered = renderMarkdown("[^a]: A\n[^b]: B\n\n本文[^a]\n\n用語\n: 説明[^b]", safeOptions).bodyHtml;
+    const ordered = renderMarkdown(
+      "[^a]: A\n[^b]: B\n\n本文[^a]\n\n用語\n: 説明[^b]",
+      safeOptions,
+    ).bodyHtml;
     expect(ordered).toContain('本文<sup class="md2html-footnote-ref" id="fnref-1"');
   });
 
@@ -109,7 +120,7 @@ describe("Definition lists", () => {
   });
 
   it("escapes raw HTML in terms under the escape policy", () => {
-    const html = renderMarkdown('<script>alert(1)</script>\n: def\n', safeOptions).bodyHtml;
+    const html = renderMarkdown("<script>alert(1)</script>\n: def\n", safeOptions).bodyHtml;
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
   });

@@ -79,7 +79,7 @@ function createRenderer(rawHtml: RawHtmlMode): Renderer {
 /** Renders one token stream and derives its first level-one heading title. */
 export function renderMarkdown(
   markdown: string,
-  options: Pick<NormalizedConvertOptions, "rawHtml" | "gfm" | "breaks">
+  options: Pick<NormalizedConvertOptions, "rawHtml" | "gfm" | "breaks">,
 ): MarkdownRenderResult {
   const footnote = createFootnoteExtension();
   const parser = new Marked<string, string>({
@@ -87,7 +87,7 @@ export function renderMarkdown(
     gfm: options.gfm,
     breaks: options.breaks,
     renderer: createRenderer(options.rawHtml),
-    extensions: [...footnote.extensions, definitionListExtension, inlineDecorationExtension]
+    extensions: [...footnote.extensions, definitionListExtension, inlineDecorationExtension],
   });
   parser.setOptions({ tokenizer: new MarkdownTokenizer(options.rawHtml) });
   const tokens = parser.lexer(markdown);
@@ -96,12 +96,14 @@ export function renderMarkdown(
 
   return {
     bodyHtml: parser.parser(tokens),
-    titleCandidate
+    titleCandidate,
   };
 }
 
 /** @internal Splits a fenced code info string into a language and an optional `:title`. */
-export function parseCodeInfo(lang: string | undefined): { language: string; title: string } | undefined {
+export function parseCodeInfo(
+  lang: string | undefined,
+): { language: string; title: string } | undefined {
   const match = /^(\S*?):([\s\S]*)$/u.exec(lang ?? "");
   if (match === null) {
     return undefined;

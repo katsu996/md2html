@@ -3,7 +3,7 @@ import {
   cwd as processCwd,
   stdin as processStdin,
   stderr as processStderr,
-  stdout as processStdout
+  stdout as processStdout,
 } from "node:process";
 import { text } from "node:stream/consumers";
 
@@ -28,14 +28,14 @@ interface CliIo {
 const processIo: CliIo = {
   stdin: processStdin,
   stdout: processStdout,
-  stderr: processStderr
+  stderr: processStderr,
 };
 
 /** Runs the CLI without calling process.exit, returning its documented exit code. */
 export async function runCli(
   args: readonly string[],
   io: CliIo = processIo,
-  workingDirectory = processCwd()
+  workingDirectory = processCwd(),
 ): Promise<number> {
   try {
     const parsed = parseCliArguments(args);
@@ -56,7 +56,7 @@ export async function runCli(
       defaultCss: effective.defaultCss,
       rawHtml: effective.allowHtml ? "allow" : undefined,
       force: effective.force,
-      index: effective.index
+      index: effective.index,
     });
     const plan = await resolvePathPlan(effective, workingDirectory);
     const markdown = plan.stdin
@@ -82,7 +82,11 @@ export async function runCli(
   }
 }
 
-async function readInputFile(path: string, displayName: string, kind: "input" | "CSS"): Promise<string> {
+async function readInputFile(
+  path: string,
+  displayName: string,
+  kind: "input" | "CSS",
+): Promise<string> {
   try {
     return await readFile(path, "utf8");
   } catch (error) {
@@ -99,7 +103,10 @@ async function readUtf8FromStdin(input: CliIo["stdin"]): Promise<string> {
 }
 
 function exitCodeForError(error: unknown): 1 | 2 {
-  if (error instanceof CliUsageError || error instanceof Md2HtmlError && error.code === "INVALID_OPTION") {
+  if (
+    error instanceof CliUsageError ||
+    (error instanceof Md2HtmlError && error.code === "INVALID_OPTION")
+  ) {
     return 2;
   }
   return 1;

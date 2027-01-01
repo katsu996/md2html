@@ -106,12 +106,12 @@ export interface ConvertMarkdownFileResult {
 ```ts
 export async function generateIndex(
   folderPath: string,
-  options?: Readonly<IndexPageOptions>
+  options?: Readonly<IndexPageOptions>,
 ): Promise<GenerateIndexResult>;
 
 export async function convertMarkdownFile(
   inputPath: string,
-  options?: Readonly<ConvertMarkdownFileOptions>
+  options?: Readonly<ConvertMarkdownFileOptions>,
 ): Promise<ConvertMarkdownFileResult>;
 ```
 
@@ -119,11 +119,11 @@ export async function convertMarkdownFile(
 
 `Md2HtmlErrorCode` に次の3コードを追加する（既存4コードは変更しない）。
 
-| コード | 発生条件 | `cause` |
-| --- | --- | --- |
-| `FILE_READ_FAILED` | 入力Markdownの読み込みや保護対象ファイルの照合に失敗 | Node.jsのエラー |
-| `FILE_WRITE_FAILED` | 出力HTML・目次ファイルの書き込みに失敗 | Node.jsのエラー |
-| `INDEX_GENERATION_FAILED` | 目次収集（readdir等）に失敗 | Node.jsのエラー |
+| コード                    | 発生条件                                             | `cause`         |
+| ------------------------- | ---------------------------------------------------- | --------------- |
+| `FILE_READ_FAILED`        | 入力Markdownの読み込みや保護対象ファイルの照合に失敗 | Node.jsのエラー |
+| `FILE_WRITE_FAILED`       | 出力HTML・目次ファイルの書き込みに失敗               | Node.jsのエラー |
+| `INDEX_GENERATION_FAILED` | 目次収集（readdir等）に失敗                          | Node.jsのエラー |
 
 オプション型違反は既存の `INVALID_ARGUMENT`（引数本体）・`INVALID_OPTION`（オプション値）を使う。メッセージは既存スタイル（英語・単文）に従い、失敗したパスを含める。CLIは `Md2HtmlError` を既存の `exitCodeForError()`（非使用エラー=1）でそのまま扱う。
 
@@ -151,14 +151,14 @@ export async function convertMarkdownFile(
 
 `src/core/io/index-page.ts` の `collectIndexEntries(folderPath)` が次の規則で収集する。
 
-| 規則 | 設計 |
-| --- | --- |
-| 対象 | `readdir(dir, { withFileTypes: true })` で得た直接の子のうち `dirent.isFile() === true` かつ拡張子が `.html`（**大小文字を区別しない**: `/\.html$/i`） |
-| 除外1 | 生成先 `index.html` と実ファイルとして同一なもの。名前の完全一致に加え、`realpath` 解決による実ファイル同一性で判定する。大文字小文字を区別しない環境では `INDEX.html` も同一ファイルとして除外し、区別する環境では別ファイルとして掲載する |
-| 除外2 | シンボリックリンク（`dirent.isFile()` が `false` になるため自然に除外。安全側の選択） |
-| サブフォルダ | 走査しない（`readdir` が直接の子のみを返すため構造的に保証される） |
-| 隠しファイル | `.` で始まる名前も実在HTMLなら掲載する |
-| stat失敗 | エントリ自体は掲載する（実在する限り掲載が要件）。`createdAt` を `undefined` にする |
+| 規則         | 設計                                                                                                                                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 対象         | `readdir(dir, { withFileTypes: true })` で得た直接の子のうち `dirent.isFile() === true` かつ拡張子が `.html`（**大小文字を区別しない**: `/\.html$/i`）                                                                                      |
+| 除外1        | 生成先 `index.html` と実ファイルとして同一なもの。名前の完全一致に加え、`realpath` 解決による実ファイル同一性で判定する。大文字小文字を区別しない環境では `INDEX.html` も同一ファイルとして除外し、区別する環境では別ファイルとして掲載する |
+| 除外2        | シンボリックリンク（`dirent.isFile()` が `false` になるため自然に除外。安全側の選択）                                                                                                                                                       |
+| サブフォルダ | 走査しない（`readdir` が直接の子のみを返すため構造的に保証される）                                                                                                                                                                          |
+| 隠しファイル | `.` で始まる名前も実在HTMLなら掲載する                                                                                                                                                                                                      |
+| stat失敗     | エントリ自体は掲載する（実在する限り掲載が要件）。`createdAt` を `undefined` にする                                                                                                                                                         |
 
 境界条件: 目次自身の除外は、名前の完全一致に加えて `realpath(join(folderPath, "index.html"))` が解決できた場合に限り各候補の `realpath` と比較して同一なら除外する。これにより大文字小文字を非保持とする環境（Windows NTFS等）では `INDEX.html` など大小文字違いの候補も実ファイルとして同一になるため除外され、大文字小文字を区別する環境では `INDEX.html` は別ファイルとして**掲載対象**のままになる。目次ファイル名は常に小文字 `index.html` 固定とする。
 
@@ -179,11 +179,11 @@ export async function convertMarkdownFile(
 
 ## 4. 作成日時（検討事項2の解決）
 
-| 状態 | `createdAt` | `createdAtText` |
-| --- | --- | --- |
-| `stat.birthtimeMs > 0` | `birthtime` | `YYYY-MM-DD HH:mm` |
-| birthtime無効（0またはエポック初期値） | `mtime` | `YYYY-MM-DD HH:mm`（mtime由来） |
-| `stat` に失敗 | `undefined` | `""`（表示は日時セルごと省略） |
+| 状態                                   | `createdAt` | `createdAtText`                 |
+| -------------------------------------- | ----------- | ------------------------------- |
+| `stat.birthtimeMs > 0`                 | `birthtime` | `YYYY-MM-DD HH:mm`              |
+| birthtime無効（0またはエポック初期値） | `mtime`     | `YYYY-MM-DD HH:mm`（mtime由来） |
+| `stat` に失敗                          | `undefined` | `""`（表示は日時セルごと省略）  |
 
 - 整形は自前実装（`getFullYear()`等+ゼロ埋め）とし、実行環境のローカル時刻で出力する。`Intl`は使用しない（環境差と決定性の排除）。
 - 要件の「作成日時」はファイルシステムのbirthtimeを指す。mtimeへの代替は表示値のみで、`createdAt` に由来情報を持たせ呼び出し元が判別できる。
@@ -228,10 +228,10 @@ export async function convertMarkdownFile(
 
 ### 7.1 オプション
 
-| オプション | 型 | 既定 | 説明 |
-| --- | --- | --- | --- |
-| `--index` | boolean | false | 変換成功後に出力先フォルダの `index.html` を作成・更新する |
-| `--site-title <t>` | string | なし | 目次ページのタイトル・見出し（`--index` 時に有効。省略時は「目次」） |
+| オプション         | 型      | 既定  | 説明                                                                 |
+| ------------------ | ------- | ----- | -------------------------------------------------------------------- |
+| `--index`          | boolean | false | 変換成功後に出力先フォルダの `index.html` を作成・更新する           |
+| `--site-title <t>` | string  | なし  | 目次ページのタイトル・見出し（`--index` 時に有効。省略時は「目次」） |
 
 - ペアオプション（`--no-index` 等）は設けない。設定ファイルキー（`CONFIG_KEYS`）にも追加**しない**（明示的フラグとしてCLIのみ。将来拡張）。
 - ヘルプ（`helpText()`）追記:
@@ -256,27 +256,27 @@ export async function convertMarkdownFile(
 
 ## 8. テスト設計
 
-| ファイル | カバーコード | 主なケース |
-| --- | --- | --- |
-| `test/unit/index-page.test.ts` (新規) | 収集・生成 | 昇順、`index.html` 除外、大小文字拡張子、サブフォルダ除外、シンボリックリンク除外、隠しファイル、日本語・空白ファイル名のhref、birthtime/mtime/取得失敗の3状態、`siteTitle`・`lang`・`defaultCss: false`、空フォルダ表示、戻るnav非出力 |
-| `test/unit/convert-file.test.ts` (新規) | ファイル変換API | `output` 既定規則、`force` 規則、`index` 連携、変換失敗時に目次不更新、戻るリンク含有、エラーコード（`FILE_READ_FAILED` 等） |
-| `test/unit/cli-args-paths.test.ts` (追記) | CLIパース | `--index`、`--site-title`、`--stdout` 併用の使用エラー |
-| `test/unit/document.test.ts` (追記) | テンプレート | `backLink` あり/なしの文書構造・属性エスケープ・決定性 |
-| `test/integration/cli.test.ts` (追記) | CLI結合 | 受入基準11項目のうちCLI側9項目（一時ディレクトリで実施） |
-| `test/integration/api.test.ts` (追記) | API結合 | `generateIndex()` 単独更新、`convertMarkdownFile()` の受入シナリオ、既存API非変化 |
+| ファイル                                  | カバーコード    | 主なケース                                                                                                                                                                                                                              |
+| ----------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/unit/index-page.test.ts` (新規)     | 収集・生成      | 昇順、`index.html` 除外、大小文字拡張子、サブフォルダ除外、シンボリックリンク除外、隠しファイル、日本語・空白ファイル名のhref、birthtime/mtime/取得失敗の3状態、`siteTitle`・`lang`・`defaultCss: false`、空フォルダ表示、戻るnav非出力 |
+| `test/unit/convert-file.test.ts` (新規)   | ファイル変換API | `output` 既定規則、`force` 規則、`index` 連携、変換失敗時に目次不更新、戻るリンク含有、エラーコード（`FILE_READ_FAILED` 等）                                                                                                            |
+| `test/unit/cli-args-paths.test.ts` (追記) | CLIパース       | `--index`、`--site-title`、`--stdout` 併用の使用エラー                                                                                                                                                                                  |
+| `test/unit/document.test.ts` (追記)       | テンプレート    | `backLink` あり/なしの文書構造・属性エスケープ・決定性                                                                                                                                                                                  |
+| `test/integration/cli.test.ts` (追記)     | CLI結合         | 受入基準11項目のうちCLI側9項目（一時ディレクトリで実施）                                                                                                                                                                                |
+| `test/integration/api.test.ts` (追記)     | API結合         | `generateIndex()` 単独更新、`convertMarkdownFile()` の受入シナリオ、既存API非変化                                                                                                                                                       |
 
 既存テストの全維持を条件とし、`--index` なしの出力文字列が1バイトも変わらないことを既存スナップショット系テストで担保する。
 
 ## 9. 既存コードへの影響と非破壊確認
 
-| 対象 | 影響 |
-| --- | --- |
-| `convertMdToHtml()` / `HtmlDocument` 公開ビルダー | なし（`backLink` は内部経路のみ） |
-| 既存CLIオプション・設定ファイルキー・終了コード | なし（オプション追加のみ） |
-| `writeFileAtomically()` | `src/utils/atomic-write.ts` が書き込み失敗を `FILE_WRITE_FAILED` に統一。公開完了後の一時ファイル削除失敗は書き込み失敗と区別する |
-| `DEFAULT_CSS` | セレクタ追記（既存セレクタ・変数を変更しない） |
-| `Md2HtmlErrorCode` | 3コード追加（既存コード値は不変、union拡張は非破壊） |
-| README / docs | `--index`・`--site-title`・新APIの追記、`docs/REQUIREMENTS.md` のリンク整備 |
+| 対象                                              | 影響                                                                                                                              |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `convertMdToHtml()` / `HtmlDocument` 公開ビルダー | なし（`backLink` は内部経路のみ）                                                                                                 |
+| 既存CLIオプション・設定ファイルキー・終了コード   | なし（オプション追加のみ）                                                                                                        |
+| `writeFileAtomically()`                           | `src/utils/atomic-write.ts` が書き込み失敗を `FILE_WRITE_FAILED` に統一。公開完了後の一時ファイル削除失敗は書き込み失敗と区別する |
+| `DEFAULT_CSS`                                     | セレクタ追記（既存セレクタ・変数を変更しない）                                                                                    |
+| `Md2HtmlErrorCode`                                | 3コード追加（既存コード値は不変、union拡張は非破壊）                                                                              |
+| README / docs                                     | `--index`・`--site-title`・新APIの追記、`docs/REQUIREMENTS.md` のリンク整備                                                       |
 
 ## 10. 対象外（実装Issueに持ち越さないもの）
 

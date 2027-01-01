@@ -9,7 +9,7 @@ import {
   DEFAULT_CSS,
   generateIndex,
   HtmlDocument,
-  Md2HtmlError
+  Md2HtmlError,
 } from "../../src/index.js";
 
 describe("public API", () => {
@@ -33,7 +33,9 @@ describe("public API", () => {
   });
 
   it("uses explicit title, H1, and fallback title priority", () => {
-    expect(convertMdToHtml("# H1", { title: "Explicit" }).toString()).toContain("<title>Explicit</title>");
+    expect(convertMdToHtml("# H1", { title: "Explicit" }).toString()).toContain(
+      "<title>Explicit</title>",
+    );
     expect(convertMdToHtml("# H1").toString()).toContain("<title>H1</title>");
     expect(convertMdToHtml("Plain").toString()).toContain("<title>Markdown Document</title>");
     expect(convertMdToHtml("# ***").toString()).toContain("<title>Markdown Document</title>");
@@ -46,12 +48,12 @@ describe("public API", () => {
       customCss: "p { color: green; }",
       rawHtml: "escape",
       gfm: true,
-      breaks: true
+      breaks: true,
     }).toString();
     expect(html).toContain("<title>こんにちは 🌏</title>");
     expect(html).toContain('<html lang="ja">');
     expect(html).toContain("p { color: green; }");
-    expect(convertMdToHtml("").toString()).toContain("<article class=\"md2html\">\n\n  </article>");
+    expect(convertMdToHtml("").toString()).toContain('<article class="md2html">\n\n  </article>');
   });
 });
 
@@ -66,7 +68,7 @@ describe("public index APIs", () => {
     const result = await convertMarkdownFile(input, {
       output: join(directory, "public", "report.html"),
       index: true,
-      siteTitle: "資料一覧"
+      siteTitle: "資料一覧",
     });
 
     expect(result.index?.entries.map((entry) => entry.fileName)).toEqual(["report.html"]);

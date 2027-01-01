@@ -5,9 +5,11 @@ import { convertMdToHtml, Md2HtmlError } from "../../src/index.js";
 describe("HtmlDocument and complete HTML template", () => {
   it("creates the minimum complete document in the required order", () => {
     const html = convertMdToHtml("plain text", { defaultCss: false }).toString();
-    expect(html).toMatch(/^<!doctype html>\n<html lang="und">\n<head>\n {2}<meta charset="utf-8">\n {2}<meta name="viewport"/);
+    expect(html).toMatch(
+      /^<!doctype html>\n<html lang="und">\n<head>\n {2}<meta charset="utf-8">\n {2}<meta name="viewport"/,
+    );
     expect(html).toContain("<title>Markdown Document</title>");
-    expect(html).toContain("<article class=\"md2html\">\n<p>plain text</p>");
+    expect(html).toContain('<article class="md2html">\n<p>plain text</p>');
     expect(html.endsWith("</html>\n")).toBe(true);
     expect(html.endsWith("</html>\n\n")).toBe(false);
   });
@@ -16,7 +18,7 @@ describe("HtmlDocument and complete HTML template", () => {
     const document = convertMdToHtml("# Candidate", {
       title: "A & <B>",
       lang: "ja-JP",
-      customCss: ["p { color: green; }", "x </StYlE> y"]
+      customCss: ["p { color: green; }", "x </StYlE> y"],
     });
     const returned = document.customCss("p { color: red; }").useDefaultCss(false);
     document.useDefaultCss();
@@ -88,8 +90,13 @@ describe("HtmlDocument and complete HTML template", () => {
   it("orders viewport, color-scheme, title, styles in head and button, article, script in body", () => {
     const html = convertMdToHtml("plain text").toString();
     const elements = [
-      'name="viewport"', 'name="color-scheme"', "<title>", 'id="md2html-default-css"',
-      'id="md2html-theme-toggle"', '<article class="md2html">', 'id="md2html-theme-script"'
+      'name="viewport"',
+      'name="color-scheme"',
+      "<title>",
+      'id="md2html-default-css"',
+      'id="md2html-theme-toggle"',
+      '<article class="md2html">',
+      'id="md2html-theme-script"',
     ];
     let previous = -1;
     for (const element of elements) {
@@ -103,7 +110,7 @@ describe("HtmlDocument and complete HTML template", () => {
     const html = convertMdToHtml("# UNIQUE_MARKER", {
       title: "SECRET_TITLE",
       lang: "xx",
-      customCss: "SECRET_CSS"
+      customCss: "SECRET_CSS",
     }).toString();
     const scriptStart = html.indexOf('id="md2html-theme-script"');
     expect(scriptStart).toBeGreaterThanOrEqual(0);
@@ -117,7 +124,7 @@ describe("HtmlDocument and complete HTML template", () => {
   it("omits every theme contract when default CSS is disabled, even with custom CSS", () => {
     const html = convertMdToHtml("plain text", {
       defaultCss: false,
-      customCss: "p { color: green; }"
+      customCss: "p { color: green; }",
     }).toString();
     expect(html).not.toContain("data-md2html-theme");
     expect(html).not.toContain('name="color-scheme"');
@@ -139,5 +146,4 @@ describe("HtmlDocument and complete HTML template", () => {
     expect(script).not.toMatch(/localStorage|sessionStorage|document\.cookie/iu);
     expect(script).not.toMatch(/https?:\/\//iu);
   });
-
 });

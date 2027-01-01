@@ -11,7 +11,10 @@ import { temporaryDirectory } from "../helpers/temporary-directory.js";
 vi.mock("node:fs/promises", { spy: true });
 
 const defaultIndexOptions: NormalizedIndexPageOptions = {
-  siteTitle: undefined, lang: "und", defaultCss: false, customCss: []
+  siteTitle: undefined,
+  lang: "und",
+  defaultCss: false,
+  customCss: [],
 };
 
 function entry(fileName: string, overrides: Partial<IndexPageEntry> = {}): IndexPageEntry {
@@ -20,7 +23,7 @@ function entry(fileName: string, overrides: Partial<IndexPageEntry> = {}): Index
     href: encodeURIComponent(fileName),
     createdAt: undefined,
     createdAtText: "",
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -33,7 +36,7 @@ describe("index entry collection", () => {
       writeFile(join(directory, "a.html"), "<html></html>", "utf8"),
       writeFile(join(directory, "index.html"), "<html></html>", "utf8"),
       writeFile(join(directory, "notes.txt"), "not html", "utf8"),
-      writeFile(join(directory, "nested", "deep.html"), "<html></html>", "utf8")
+      writeFile(join(directory, "nested", "deep.html"), "<html></html>", "utf8"),
     ]);
 
     const entries = await collectIndexEntries(directory);
@@ -44,7 +47,7 @@ describe("index entry collection", () => {
     const directory = await temporaryDirectory();
     await Promise.all([
       writeFile(join(directory, "UPPER.HTML"), "<html></html>", "utf8"),
-      writeFile(join(directory, ".hidden.html"), "<html></html>", "utf8")
+      writeFile(join(directory, ".hidden.html"), "<html></html>", "utf8"),
     ]);
 
     const entries = await collectIndexEntries(directory);
@@ -58,7 +61,10 @@ describe("index entry collection", () => {
     await writeFile(join(directory, "日本語 page#1.html"), "<html></html>", "utf8");
 
     const entries = await collectIndexEntries(directory);
-    expect(entries.map((candidate) => candidate.fileName)).toEqual(["a.html", "日本語 page#1.html"]);
+    expect(entries.map((candidate) => candidate.fileName)).toEqual([
+      "a.html",
+      "日本語 page#1.html",
+    ]);
     expect(entries[1]?.href).toBe(encodeURIComponent("日本語 page#1.html"));
   });
 
@@ -66,15 +72,18 @@ describe("index entry collection", () => {
     const directory = await temporaryDirectory();
     await Promise.all([
       writeFile(join(directory, "a.html"), "<html></html>", "utf8"),
-      writeFile(join(directory, "INDEX.html"), "<html></html>", "utf8")
+      writeFile(join(directory, "INDEX.html"), "<html></html>", "utf8"),
     ]);
 
     const entries = await collectIndexEntries(directory);
     // On case-insensitive filesystems INDEX.html is index.html and is excluded from entries.
-    const caseSensitive = await access(join(directory, "index.html"))
-      .then(() => false, () => true);
-    expect(entries.map((candidate) => candidate.fileName))
-      .toEqual(caseSensitive ? ["INDEX.html", "a.html"] : ["a.html"]);
+    const caseSensitive = await access(join(directory, "index.html")).then(
+      () => false,
+      () => true,
+    );
+    expect(entries.map((candidate) => candidate.fileName)).toEqual(
+      caseSensitive ? ["INDEX.html", "a.html"] : ["a.html"],
+    );
   });
 
   it("keeps sorted entries across batches even if one timestamp is unavailable", async () => {
@@ -113,7 +122,7 @@ describe("index entry collection", () => {
   it("rejects a missing folder with INDEX_GENERATION_FAILED", async () => {
     const directory = await temporaryDirectory();
     await expect(collectIndexEntries(join(directory, "does-not-exist"))).rejects.toMatchObject({
-      code: "INDEX_GENERATION_FAILED"
+      code: "INDEX_GENERATION_FAILED",
     });
   });
 });
@@ -121,10 +130,10 @@ describe("index entry collection", () => {
 describe("index page HTML", () => {
   it("renders entries as file name links with local timestamps", () => {
     const createdAt = new Date(2026, 7, 14, 10, 30);
-    const html = buildIndexPageHtml([
-      entry("a.html", { createdAt, createdAtText: "2026-08-14 10:30" }),
-      entry("report.html")
-    ], defaultIndexOptions);
+    const html = buildIndexPageHtml(
+      [entry("a.html", { createdAt, createdAtText: "2026-08-14 10:30" }), entry("report.html")],
+      defaultIndexOptions,
+    );
 
     expect(html).toContain("<h1>目次</h1>");
     expect(html).toContain('<ul class="md2html-index">');
@@ -137,11 +146,20 @@ describe("index page HTML", () => {
 
   it("escapes the site title, file names, and encoded hrefs", () => {
     const options: NormalizedIndexPageOptions = {
-      siteTitle: "資料 <一覧>", lang: "ja", defaultCss: false, customCss: []
+      siteTitle: "資料 <一覧>",
+      lang: "ja",
+      defaultCss: false,
+      customCss: [],
     };
-    const html = buildIndexPageHtml([
-      entry('a & b".html', { createdAtText: "2026-08-14 10:30", createdAt: new Date(2026, 7, 14, 10, 30) })
-    ], options);
+    const html = buildIndexPageHtml(
+      [
+        entry('a & b".html', {
+          createdAtText: "2026-08-14 10:30",
+          createdAt: new Date(2026, 7, 14, 10, 30),
+        }),
+      ],
+      options,
+    );
 
     expect(html).toContain("<h1>資料 &lt;一覧&gt;</h1>");
     expect(html).toContain("<title>資料 &lt;一覧&gt;</title>");
@@ -152,7 +170,10 @@ describe("index page HTML", () => {
 
   it("shows the empty state and supports custom CSS", () => {
     const html = buildIndexPageHtml([], {
-      siteTitle: undefined, lang: "und", defaultCss: false, customCss: ["p { color: red; }"]
+      siteTitle: undefined,
+      lang: "und",
+      defaultCss: false,
+      customCss: ["p { color: red; }"],
     });
 
     expect(html).toContain('<p class="md2html-index-empty">HTMLファイルはありません。</p>');
@@ -167,7 +188,7 @@ describe("generateIndex", () => {
     await Promise.all([
       writeFile(join(directory, "b.html"), "<html></html>", "utf8"),
       writeFile(join(directory, "a.html"), "<html></html>", "utf8"),
-      writeFile(join(directory, "index.html"), "outdated", "utf8")
+      writeFile(join(directory, "index.html"), "outdated", "utf8"),
     ]);
 
     const result = await generateIndex(directory, { siteTitle: "資料一覧" });
@@ -215,23 +236,29 @@ describe("generateIndex", () => {
     expect(await readFile(join(directory, "index.html"), "utf8")).toContain("<title>目次</title>");
   });
 
-  it.each([false, true])("collects again after the preceding publication (failure: %s)", async (fail) => {
-    const directory = await temporaryDirectory();
-    const update = () => writeIndex(directory, defaultIndexOptions, directory);
-    const publish = vi.mocked(rename).mockImplementationOnce(async (from, to) => {
-      await writeFile(join(directory, "late.html"), "article");
-      if (fail) throw new Error("busy");
-      await rename(from, to);
-    });
-    try {
-      const [first, second] = await Promise.allSettled([update(), update()]);
-      expect(first.status).toBe(fail ? "rejected" : "fulfilled");
-      expect(second).toMatchObject({ status: "fulfilled", value: { entries: [{ fileName: "late.html" }] } });
-      expect(await readFile(join(directory, "index.html"), "utf8")).toContain('href="late.html"');
-    } finally {
-      publish.mockReset();
-    }
-  });
+  it.each([false, true])(
+    "collects again after the preceding publication (failure: %s)",
+    async (fail) => {
+      const directory = await temporaryDirectory();
+      const update = () => writeIndex(directory, defaultIndexOptions, directory);
+      const publish = vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+        await writeFile(join(directory, "late.html"), "article");
+        if (fail) throw new Error("busy");
+        await rename(from, to);
+      });
+      try {
+        const [first, second] = await Promise.allSettled([update(), update()]);
+        expect(first.status).toBe(fail ? "rejected" : "fulfilled");
+        expect(second).toMatchObject({
+          status: "fulfilled",
+          value: { entries: [{ fileName: "late.html" }] },
+        });
+        expect(await readFile(join(directory, "index.html"), "utf8")).toContain('href="late.html"');
+      } finally {
+        publish.mockReset();
+      }
+    },
+  );
 
   it("reflects deletions on the next run", async () => {
     const directory = await temporaryDirectory();
@@ -251,11 +278,17 @@ describe("generateIndex", () => {
     const directory = await temporaryDirectory();
 
     await expect(generateIndex("")).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
-    await expect(generateIndex(42 as unknown as string)).rejects.toMatchObject({ code: "INVALID_ARGUMENT" });
+    await expect(generateIndex(42 as unknown as string)).rejects.toMatchObject({
+      code: "INVALID_ARGUMENT",
+    });
     await expect(generateIndex(join(directory, "missing"))).rejects.toBeInstanceOf(Md2HtmlError);
-    await expect(generateIndex(directory, { lang: "en us" })).rejects.toMatchObject({ code: "INVALID_OPTION" });
-    await expect(generateIndex(directory, { siteTitle: 1 as unknown as string })).rejects.toMatchObject({
-      code: "INVALID_OPTION"
+    await expect(generateIndex(directory, { lang: "en us" })).rejects.toMatchObject({
+      code: "INVALID_OPTION",
+    });
+    await expect(
+      generateIndex(directory, { siteTitle: 1 as unknown as string }),
+    ).rejects.toMatchObject({
+      code: "INVALID_OPTION",
     });
   });
 });

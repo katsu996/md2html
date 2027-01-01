@@ -23,7 +23,7 @@ export default defineConfig([
     clean: true,
     minify: false,
     publint: { level: "error" },
-    attw: { profile: "node16", level: "error" }
+    attw: { profile: "node16", level: "error" },
   },
   {
     entry: { index: "src/browser.ts" },
@@ -35,7 +35,7 @@ export default defineConfig([
     fixedExtension: true,
     dts: true,
     deps,
-    sourcemap: true
+    sourcemap: true,
   },
   {
     entry: { md2html: "src/cli.ts" },
@@ -49,6 +49,6 @@ export default defineConfig([
     deps,
     sourcemap: true,
     clean: false,
-    minify: false
-  }
+    minify: false,
+  },
 ]);
