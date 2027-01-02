@@ -6,7 +6,7 @@ Markdown文字列または1つのMarkdownファイルを、既定スタイル込
 
 ## 対応環境
 
-- Node.js `24.24.0`（pnpmを使う場合は `12.30.0`）。公開パッケージの`engines`も完全一致を要求するため、別のパッチ版でも警告が出たり、厳格な環境ではインストールに失敗したりする場合があります。
+- Node.js `26.15.1`（pnpmを使う場合は `12.30.0`）。公開パッケージの`engines`も完全一致を要求するため、別のパッチ版でも警告が出たり、厳格な環境ではインストールに失敗したりする場合があります。
 - Node.jsのESM・CJSと、`exports`の`browser`条件を解決するES2022対応バンドラーをサポートします。ブラウザでは文字列変換と`HtmlDocument`、`Md2HtmlError`、`DEFAULT_CSS`のみ利用できます。TypeScriptでもブラウザ用の型を選ぶ場合は`moduleResolution: "bundler"`で`customConditions: ["browser"]`を指定してください。
 
 公開パッケージ名は`@katsu996/md2html`です。公開後は次の形式で導入できます。
@@ -245,9 +245,9 @@ stdinでは`--stdout`または`--output`が必須です。ファイル入力で�
 
 ## 開発
 
-`mise.toml`でNode.js `24.24.0`とpnpm `12.30.0`を固定しています。miseを使わない場合は`.node-version`と`package.json`の`packageManager`に合わせてください。`devEngines.runtime`は`24`を指定し、pnpmが使う実際のバージョンは`pnpm-lock.yaml`に固定しています。
+`mise.toml`でNode.js `26.15.1`とpnpm `12.30.0`を固定しています。miseを使わない場合は`.node-version`と`package.json`の`packageManager`に合わせてください。`devEngines.runtime`は`26`を指定し、pnpmが使う実際のバージョンは`pnpm-lock.yaml`に固定しています。
 
-CIではNode.js `22`（互換性確認）と`24`、pnpm `12`をメジャー指定し、カバレッジ計測とリリース検証にはNode.js `24`を使います。Windowsでもパス解決、設定ファイル、原子的な書き込み、目次生成とファイル名の大小文字判定を検証します。依存の導入時だけ`engines`をCI用に切り替え、テストと配布の前に`package.json`の完全固定を復元します。
+CIではNode.js `22`・`24`（互換性確認）と`26`、pnpm `12`をメジャー指定し、カバレッジ計測とリリース検証にはNode.js `26`を使います。Windowsでもパス解決、設定ファイル、原子的な書き込み、目次生成とファイル名の大小文字判定を検証します。依存の導入時だけ`engines`をCI用に切り替え、テストと配布の前に`package.json`の完全固定を復元します。
 
 ```bash
 pnpm install --frozen-lockfile
