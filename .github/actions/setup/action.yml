@@ -3,7 +3,7 @@ description: Install dependencies with the selected Node.js and pnpm majors
 inputs:
   node:
     description: Node.js major
-    default: "24"
+    default: "26"
 runs:
   using: composite
   steps:
